@@ -1,13 +1,13 @@
-import { mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { mkdirSync, copyFileSync, rmSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-const source = resolve("dist/index.js");
-const areasSource = resolve("dist/areas.js");
 const targetDirectory = resolve("../custom_components/obzor_plus/frontend");
-const target = resolve(targetDirectory, "obzor-plus.js");
-const areasTarget = resolve(targetDirectory, "areas.js");
 
 mkdirSync(targetDirectory, { recursive: true });
-copyFileSync(source, target);
-copyFileSync(areasSource, areasTarget);
+for (const file of readdirSync(resolve("dist"))) {
+  if (file.endsWith(".js")) {
+    const targetName = file === "index.js" ? "obzor-plus.js" : file;
+    copyFileSync(resolve("dist", file), resolve(targetDirectory, targetName));
+  }
+}
 rmSync(resolve("dist"), { recursive: true, force: true });

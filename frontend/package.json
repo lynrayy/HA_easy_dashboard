@@ -6,7 +6,7 @@
   "scripts": {
     "clean": "node -e \"require('fs').rmSync('../custom_components/obzor_plus/frontend',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc && node scripts/copy-build.mjs",
-    "test": "tsc --outDir dist-tests --rootDir src && node --test tests/manifest.test.mjs tests/areas.test.mjs"
+    "test": "tsc --outDir dist-tests --rootDir src && node --test tests/manifest.test.mjs tests/areas.test.mjs tests/device-sections.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

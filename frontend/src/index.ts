@@ -1,4 +1,12 @@
 import { createAreaViews } from "./areas.js";
+import "./other-section-card.js";
+import { groupEntitiesByArea } from "./device-sections.js";
+import { getObzorLocale } from "./localization.js";
+import {
+  createHeadingCard,
+  createMainSection,
+  createTileCard,
+} from "./sections.js";
 
 interface CustomStrategyEntry {
   type: string;
@@ -14,6 +22,9 @@ interface ObzorWindow extends Window {
 interface LovelaceHass {
   language: string;
   areas?: Record<string, { area_id: string; name: string; icon?: string | null }>;
+  states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
+  entities?: Record<string, any>;
+  devices?: Record<string, any>;
 }
 
 interface LovelaceDashboardConfig {
@@ -44,27 +55,68 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
   ): Promise<LovelaceDashboardConfig> {
     const areas = Object.values(hass.areas ?? {});
     const areaViews = createAreaViews(areas);
+    const locale = getObzorLocale(hass.language);
 
-    return {
-      views:
-        areaViews.length > 0
-          ? areaViews
-          : [
-              {
-                title: "Обзор+",
-                path: "obzor-plus",
+    const views =
+      areaViews.length > 0
+        ? areaViews.map((areaView) => {
+            const areaId = areaView.path;
+            const grouped = groupEntitiesByArea(hass, areaId);
+
+            const sections: Array<Record<string, unknown>> = [
+              createMainSection([
+                  createHeadingCard(locale.main),
+                  createHeadingCard(locale.emptyMain, "mdi:emoticon-sad"),
+              ]),
+            ];
+
+            const addSection = (title: string, entityIds: string[], brightness = false) => {
+              if (entityIds.length === 0) return;
+              sections.push({
+                cards: [
+                  createHeadingCard(title),
+                  ...entityIds.map((entityId) => createTileCard(entityId, brightness)),
+                ],
+              });
+            };
+
+            addSection(locale.lighting, grouped.lighting, true);
+            addSection(locale.sockets, grouped.sockets);
+            addSection(locale.mobile, grouped.mobile);
+            addSection(locale.automations, grouped.automations);
+
+            if (grouped.other.length > 0) {
+              sections.push({
                 cards: [
                   {
-                    type: "markdown",
-                    content: "",
+                    type: "custom:obzor-other-section-card",
+                    title: locale.other,
+                    expandLabel: locale.expand,
+                    collapseLabel: locale.collapse,
+                    cards: grouped.other.map((entityId) => createTileCard(entityId)),
                   },
                 ],
-              },
-            ],
-    };
+              });
+            }
+
+            return {
+              ...areaView,
+              type: "sections",
+              sections,
+            };
+          })
+        : [
+            {
+              title: "Обзор+",
+              path: "obzor-plus",
+              cards: [],
+            },
+          ];
+
+    return { views };
   }
 
-  static registryDependencies = ["areas"];
+  static registryDependencies = ["areas", "entities", "devices"];
   static shouldRegenerate(
     _config: Record<string, unknown>,
     oldHass: LovelaceHass,
