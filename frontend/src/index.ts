@@ -1,3 +1,5 @@
+import { createAreaViews } from "./areas.js";
+
 interface CustomStrategyEntry {
   type: string;
   name: string;
@@ -11,6 +13,7 @@ interface ObzorWindow extends Window {
 
 interface LovelaceHass {
   language: string;
+  areas?: Record<string, { area_id: string; name: string; icon?: string | null }>;
 }
 
 interface LovelaceDashboardConfig {
@@ -37,17 +40,37 @@ if (
 class ObzorPlusDashboardStrategy extends HTMLElement {
   static async generate(
     _config: Record<string, unknown>,
-    _hass: LovelaceHass
+    hass: LovelaceHass
   ): Promise<LovelaceDashboardConfig> {
+    const areas = Object.values(hass.areas ?? {});
+    const areaViews = createAreaViews(areas);
+
     return {
-      views: [
-        {
-          title: "Обзор+",
-          path: "obzor-plus",
-          cards: [],
-        },
-      ],
+      views:
+        areaViews.length > 0
+          ? areaViews
+          : [
+              {
+                title: "Обзор+",
+                path: "obzor-plus",
+                cards: [
+                  {
+                    type: "markdown",
+                    content: "",
+                  },
+                ],
+              },
+            ],
     };
+  }
+
+  static registryDependencies = ["areas"];
+  static shouldRegenerate(
+    _config: Record<string, unknown>,
+    oldHass: LovelaceHass,
+    newHass: LovelaceHass
+  ): boolean {
+    return JSON.stringify(oldHass.areas ?? {}) !== JSON.stringify(newHass.areas ?? {});
   }
 
   static noEditor = true;
