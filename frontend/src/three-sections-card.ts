@@ -88,9 +88,12 @@ class ObzorThreeSectionsCard extends HTMLElement {
           : [{ type: "markdown", content: section.emptyText }];
 
       for (const config of configs) {
-        const card = helpers?.createCardElement
+        const card = (helpers?.createCardElement
           ? helpers.createCardElement(config)
-          : document.createElement("hui-error-card");
+          : document.createElement("hui-error-card")) as HTMLElement & {
+            hass?: unknown;
+            setConfig?: (config: Record<string, unknown>) => void;
+          };
         card.hass = this._hass;
         card.setConfig?.(config);
         cardsElement?.append(card);

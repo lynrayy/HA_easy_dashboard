@@ -1,5 +1,6 @@
 import { createAreaViews } from "./areas.js";
 import "./other-section-card.js";
+import "./favorites.js";
 import { groupEntitiesByArea } from "./device-sections.js";
 import { getObzorLocale } from "./localization.js";
 import {
@@ -36,6 +37,10 @@ interface LovelaceDashboardConfig {
 }
 
 const obzorWindow = window as ObzorWindow;
+
+function localeKey(language: string): string {
+  return language.slice(0, 2);
+}
 
 obzorWindow.customStrategies ??= [];
 
@@ -74,15 +79,22 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
 
             const sections: Array<Record<string, unknown>> = [
               createMainSection([
-                  createHeadingCard(locale.main),
-                  createHeadingCard(locale.emptyMain, "mdi:emoticon-sad"),
+                {
+                  type: "custom:obzor-plus-main-section",
+                  areaId,
+                  locale: localeKey(hass.language),
+                  title: locale.main,
+                  emptyText: locale.emptyMain,
+                  automationAreas,
+                  grid_options: { columns: "full", rows: "auto" },
+                },
               ]),
             ];
 
             sections.push(
-              createEntitySection(locale.lighting, grouped.lighting, false, standardEmptyText),
-              createEntitySection(locale.sockets, grouped.sockets, false, standardEmptyText),
-              createEntitySection(locale.mobile, grouped.mobile, false, standardEmptyText)
+              createEntitySection(locale.lighting, grouped.lighting, false, standardEmptyText, localeKey(hass.language)),
+              createEntitySection(locale.sockets, grouped.sockets, false, standardEmptyText, localeKey(hass.language)),
+              createEntitySection(locale.mobile, grouped.mobile, false, standardEmptyText, localeKey(hass.language))
             );
             sections.push(
               createAutomationsSection(
@@ -100,7 +112,7 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
                   emptyText: standardEmptyText,
                   expandLabel: locale.expand,
                   collapseLabel: locale.collapse,
-                  cards: grouped.other.map((entityId) => createTileCard(entityId)),
+                  cards: grouped.other.map((entityId) => createTileCard(entityId, localeKey(hass.language))),
                 },
               ],
             });

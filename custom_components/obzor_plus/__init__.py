@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.components import websocket_api
+from homeassistant.components import websocket_api as ha_websocket_api
 from homeassistant.components.automation import areas_in_automation
 from homeassistant.components.lovelace.const import (
     LOVELACE_DATA,
@@ -13,12 +13,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, FRONTEND_MODULE_URL
+from .storage import FavoritesStore
+from .websocket_api import async_setup as async_setup_websocket
 
 
-@websocket_api.async_response
+@ha_websocket_api.async_response
 async def websocket_get_automation_areas(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ha_websocket_api.ActiveConnection,
     msg: dict,
 ) -> None:
     """Get area references for automation entities."""
@@ -30,13 +32,16 @@ async def websocket_get_automation_areas(
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Obzor+ integration."""
-    hass.data.setdefault(DOMAIN, {})
+    favorites = FavoritesStore(hass)
+    await favorites.async_load()
+    hass.data.setdefault(DOMAIN, {})["favorites"] = favorites
+    async_setup_websocket(hass)
 
-    websocket_api.async_register_command(
+    ha_websocket_api.async_register_command(
         hass,
         "obzor_plus/automation_areas",
         websocket_get_automation_areas,
-        websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
+        ha_websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
             {"type": "obzor_plus/automation_areas"}
         ),
     )

@@ -36,9 +36,9 @@ class ObzorOtherSectionCard extends HTMLElement {
                     ? [{ type: "markdown", content: this._config.emptyText }]
                     : [];
         const cards = await Promise.all(visibleConfigs.map(async (config) => {
-            const card = helpers?.createCardElement
+            const card = (helpers?.createCardElement
                 ? helpers.createCardElement(config)
-                : document.createElement("hui-error-card");
+                : document.createElement("hui-error-card"));
             card.hass = this._hass;
             card.setConfig?.(config);
             return card;

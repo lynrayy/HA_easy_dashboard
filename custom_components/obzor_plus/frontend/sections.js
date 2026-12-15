@@ -1,4 +1,4 @@
-export function createTileCard(entityId) {
+export function createTileCard(entityId, _locale) {
     return {
         type: "tile",
         entity: entityId,
@@ -6,7 +6,11 @@ export function createTileCard(entityId) {
     };
 }
 export function createFavoriteTileCard(entityId) {
-    const card = createTileCard(entityId);
+    const card = {
+        type: "tile",
+        entity: entityId,
+        grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+    };
     card.grid_options = { columns: 6, rows: 2 };
     card.features_position = "bottom";
     if (entityId.startsWith("light.")) {
@@ -32,25 +36,25 @@ export function createMainSection(cards) {
         cards,
     };
 }
-export function createEntitySection(title, entityIds, _includeBrightness = false, emptyText) {
+export function createEntitySection(title, entityIds, _includeBrightness = false, emptyText, locale) {
     return {
         type: "grid",
         cards: [
             createHeadingCard(title),
-            ...entityIds.map((entityId) => createTileCard(entityId)),
+            ...entityIds.map((entityId) => createTileCard(entityId, locale)),
             ...(entityIds.length === 0 && emptyText
                 ? [{ type: "markdown", content: emptyText }]
                 : []),
         ],
     };
 }
-export function createAutomationsSection(title, entityIds, emptyText) {
+export function createAutomationsSection(title, entityIds, emptyText, locale) {
     return {
         column_span: 12,
         background: true,
         cards: [
             createHeadingCard(title),
-            ...entityIds.map((entityId) => createTileCard(entityId)),
+            ...entityIds.map((entityId) => createTileCard(entityId, locale)),
             ...(entityIds.length === 0
                 ? [{ type: "markdown", content: emptyText }]
                 : []),

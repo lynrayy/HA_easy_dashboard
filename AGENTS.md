@@ -26,6 +26,7 @@
 
 ## Проверка Этапа 0
 - frontend: `cd frontend && npm test && npm run build`
+- Python syntax: `python -m compileall -q custom_components`
 - Docker Compose: `cd dev && docker compose config`
 - запуск тестового HA: `cd dev && docker compose pull && docker compose up -d`
 - остановка тестового HA: `cd dev && docker compose down`

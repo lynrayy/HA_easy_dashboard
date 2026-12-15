@@ -144,6 +144,15 @@ test("creates native heading and tile card configs", () => {
   );
 
   assert.deepEqual(
+    createTileCard("light.kitchen", "ru"),
+    {
+      type: "tile",
+      entity: "light.kitchen",
+      grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+    }
+  );
+
+  assert.deepEqual(
     createFavoriteTileCard("light.kitchen"),
     {
       type: "tile",

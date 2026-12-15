@@ -9,6 +9,13 @@ export interface ObzorLocale {
   other: string;
   expand: string;
   collapse: string;
+  addFavorite: string;
+  removeFavorite: string;
+  favoritesTitle: string;
+  favoritesIn: string;
+  devices: string;
+  manageFavorites: string;
+  close: string;
 }
 
 const translations: Record<string, ObzorLocale> = {
@@ -23,6 +30,13 @@ const translations: Record<string, ObzorLocale> = {
     other: "Остальные",
     expand: "Развернуть",
     collapse: "Свернуть",
+    addFavorite: "В избранное",
+    removeFavorite: "Убрать из избранного",
+    favoritesTitle: "Избранное",
+    favoritesIn: "В избранном:",
+    devices: "Устройства:",
+    manageFavorites: "Управление избранным",
+    close: "Закрыть",
   },
   en: {
     main: "Main",
@@ -35,6 +49,13 @@ const translations: Record<string, ObzorLocale> = {
     other: "Other",
     expand: "Expand",
     collapse: "Collapse",
+    addFavorite: "Add to favorites",
+    removeFavorite: "Remove from favorites",
+    favoritesTitle: "Favorites",
+    favoritesIn: "In favorites:",
+    devices: "Devices:",
+    manageFavorites: "Manage favorites",
+    close: "Close",
   },
 };
 

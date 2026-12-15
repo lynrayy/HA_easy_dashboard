@@ -30,8 +30,9 @@ export type ObzorCard =
   | Record<string, unknown>;
 
 export function createTileCard(
-  entityId: string
-): ObzorTileCard {
+  entityId: string,
+  _locale?: string
+): ObzorTileCard | Record<string, unknown> {
   return {
     type: "tile",
     entity: entityId,
@@ -40,7 +41,11 @@ export function createTileCard(
 }
 
 export function createFavoriteTileCard(entityId: string): ObzorTileCard {
-  const card: ObzorTileCard = createTileCard(entityId);
+  const card: ObzorTileCard = {
+    type: "tile",
+    entity: entityId,
+    grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+  };
   card.grid_options = { columns: 6, rows: 2 };
   card.features_position = "bottom";
   if (entityId.startsWith("light.")) {
@@ -76,13 +81,14 @@ export function createEntitySection(
   title: string,
   entityIds: string[],
   _includeBrightness = false,
-  emptyText?: string
+  emptyText?: string,
+  locale?: string
 ): Record<string, unknown> {
   return {
     type: "grid",
     cards: [
       createHeadingCard(title),
-      ...entityIds.map((entityId) => createTileCard(entityId)),
+      ...entityIds.map((entityId) => createTileCard(entityId, locale)),
       ...(entityIds.length === 0 && emptyText
         ? [{ type: "markdown", content: emptyText }]
         : []),
@@ -93,14 +99,15 @@ export function createEntitySection(
 export function createAutomationsSection(
   title: string,
   entityIds: string[],
-  emptyText: string
+  emptyText: string,
+  locale?: string
 ): Record<string, unknown> {
   return {
     column_span: 12,
     background: true,
     cards: [
       createHeadingCard(title),
-      ...entityIds.map((entityId) => createTileCard(entityId)),
+      ...entityIds.map((entityId) => createTileCard(entityId, locale)),
       ...(entityIds.length === 0
         ? [{ type: "markdown", content: emptyText }]
         : []),
