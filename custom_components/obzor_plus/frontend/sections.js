@@ -28,3 +28,27 @@ export function createMainSection(cards) {
         cards,
     };
 }
+export function createEntitySection(title, entityIds, includeBrightness = false, emptyText) {
+    return {
+        cards: [
+            createHeadingCard(title),
+            ...entityIds.map((entityId) => createTileCard(entityId, includeBrightness)),
+            ...(entityIds.length === 0 && emptyText
+                ? [{ type: "markdown", content: emptyText }]
+                : []),
+        ],
+    };
+}
+export function createAutomationsSection(title, entityIds, emptyText) {
+    return {
+        column_span: 12,
+        background: true,
+        cards: [
+            createHeadingCard(title),
+            ...entityIds.map((entityId) => createTileCard(entityId)),
+            ...(entityIds.length === 0
+                ? [{ type: "markdown", content: emptyText }]
+                : []),
+        ],
+    };
+}

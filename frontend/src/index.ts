@@ -6,6 +6,8 @@ import {
   createHeadingCard,
   createMainSection,
   createTileCard,
+  createEntitySection,
+  createAutomationsSection,
 } from "./sections.js";
 
 interface CustomStrategyEntry {
@@ -21,6 +23,7 @@ interface ObzorWindow extends Window {
 
 interface LovelaceHass {
   language: string;
+  localize: (key: string) => string;
   areas?: Record<string, { area_id: string; name: string; icon?: string | null }>;
   states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
   entities?: Record<string, any>;
@@ -56,6 +59,9 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
     const areas = Object.values(hass.areas ?? {});
     const areaViews = createAreaViews(areas);
     const locale = getObzorLocale(hass.language);
+    const standardEmptyText =
+      hass.localize("ui.panel.lovelace.strategy.entities.no_entities") ||
+      locale.emptySection;
 
     const views =
       areaViews.length > 0
@@ -71,33 +77,32 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
             ];
 
             const addSection = (title: string, entityIds: string[], brightness = false) => {
-              if (entityIds.length === 0) return;
-              sections.push({
-                cards: [
-                  createHeadingCard(title),
-                  ...entityIds.map((entityId) => createTileCard(entityId, brightness)),
-                ],
-              });
+              sections.push(createEntitySection(title, entityIds, brightness, standardEmptyText));
             };
 
             addSection(locale.lighting, grouped.lighting, true);
             addSection(locale.sockets, grouped.sockets);
             addSection(locale.mobile, grouped.mobile);
-            addSection(locale.automations, grouped.automations);
+            sections.push(
+              createAutomationsSection(
+                locale.automations,
+                grouped.automations,
+                standardEmptyText
+              )
+            );
 
-            if (grouped.other.length > 0) {
-              sections.push({
-                cards: [
-                  {
-                    type: "custom:obzor-other-section-card",
-                    title: locale.other,
-                    expandLabel: locale.expand,
-                    collapseLabel: locale.collapse,
-                    cards: grouped.other.map((entityId) => createTileCard(entityId)),
-                  },
-                ],
-              });
-            }
+            sections.push({
+              cards: [
+                {
+                  type: "custom:obzor-other-section-card",
+                  title: locale.other,
+                  emptyText: standardEmptyText,
+                  expandLabel: locale.expand,
+                  collapseLabel: locale.collapse,
+                  cards: grouped.other.map((entityId) => createTileCard(entityId)),
+                },
+              ],
+            });
 
             return {
               ...areaView,

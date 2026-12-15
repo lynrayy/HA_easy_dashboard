@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 
 import {
   groupEntitiesByArea,
@@ -7,6 +8,8 @@ import {
   resolveAreaId,
 } from "../dist-tests/device-sections.js";
 import {
+  createAutomationsSection,
+  createEntitySection,
   createMainSection,
   createHeadingCard,
   createTileCard,
@@ -114,4 +117,58 @@ test("creates a full-width green Main section with 25 percent opacity", () => {
       ],
     }
   );
+});
+
+test("keeps standard sections visible even when they have no entities", () => {
+  assert.deepEqual(
+    createEntitySection("Lighting", [], false, "No objects matching this section were found."),
+    {
+      cards: [
+        {
+          type: "heading",
+          heading: "Lighting",
+          heading_style: "title",
+        },
+        {
+          type: "markdown",
+          content: "No objects matching this section were found.",
+        },
+      ],
+    }
+  );
+});
+
+test("creates full-width default-background automation section", () => {
+  assert.deepEqual(
+    createAutomationsSection(
+      "Automations",
+      [],
+      "No objects matching this section were found."
+    ),
+    {
+      column_span: 12,
+      background: true,
+      cards: [
+        {
+          type: "heading",
+          heading: "Automations",
+          heading_style: "title",
+        },
+        {
+          type: "markdown",
+          content: "No objects matching this section were found.",
+        },
+      ],
+    }
+  );
+});
+
+test("renders Other with heading-card title typography variables", async () => {
+  const source = await readFile(
+    new URL("../src/other-section-card.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /ha-heading-card-title-font-size/);
+  assert.match(source, /ha-heading-card-title-font-weight/);
+  assert.match(source, /ha-heading-card-title-line-height/);
 });

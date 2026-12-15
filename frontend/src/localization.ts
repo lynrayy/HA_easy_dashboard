@@ -1,6 +1,7 @@
 export interface ObzorLocale {
   main: string;
   emptyMain: string;
+  emptySection: string;
   lighting: string;
   sockets: string;
   mobile: string;
@@ -14,6 +15,7 @@ const translations: Record<string, ObzorLocale> = {
   ru: {
     main: "Главное",
     emptyMain: "Карточки не добавлены",
+    emptySection: "Объектов, соответствующих этому разделу, не найдено.",
     lighting: "Освещение",
     sockets: "Розетки",
     mobile: "Мобильные",
@@ -25,6 +27,7 @@ const translations: Record<string, ObzorLocale> = {
   en: {
     main: "Main",
     emptyMain: "Cards have not been added",
+    emptySection: "No objects matching this section were found.",
     lighting: "Lighting",
     sockets: "Outlets",
     mobile: "Mobile",

@@ -2,6 +2,7 @@ const translations = {
     ru: {
         main: "Главное",
         emptyMain: "Карточки не добавлены",
+        emptySection: "Объектов, соответствующих этому разделу, не найдено.",
         lighting: "Освещение",
         sockets: "Розетки",
         mobile: "Мобильные",
@@ -13,6 +14,7 @@ const translations = {
     en: {
         main: "Main",
         emptyMain: "Cards have not been added",
+        emptySection: "No objects matching this section were found.",
         lighting: "Lighting",
         sockets: "Outlets",
         mobile: "Mobile",

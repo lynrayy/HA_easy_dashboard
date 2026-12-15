@@ -62,3 +62,38 @@ export function createMainSection(cards: ObzorCard[]): Record<string, unknown> {
     cards,
   };
 }
+
+export function createEntitySection(
+  title: string,
+  entityIds: string[],
+  includeBrightness = false,
+  emptyText?: string
+): Record<string, unknown> {
+  return {
+    cards: [
+      createHeadingCard(title),
+      ...entityIds.map((entityId) => createTileCard(entityId, includeBrightness)),
+      ...(entityIds.length === 0 && emptyText
+        ? [{ type: "markdown", content: emptyText }]
+        : []),
+    ],
+  };
+}
+
+export function createAutomationsSection(
+  title: string,
+  entityIds: string[],
+  emptyText: string
+): Record<string, unknown> {
+  return {
+    column_span: 12,
+    background: true,
+    cards: [
+      createHeadingCard(title),
+      ...entityIds.map((entityId) => createTileCard(entityId)),
+      ...(entityIds.length === 0
+        ? [{ type: "markdown", content: emptyText }]
+        : []),
+    ],
+  };
+}
