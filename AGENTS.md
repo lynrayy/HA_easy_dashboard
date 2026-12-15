@@ -23,3 +23,10 @@
 ## Проверка
 Перед тем как сказать «готово»: сборка и тесты проходят, HA стартует без ошибок в логах.
 Команды сборки, тестов и запуска допиши сюда, когда они появятся.
+
+## Проверка Этапа 0
+- frontend: `cd frontend && npm test && npm run build`
+- Docker Compose: `cd dev && docker compose config`
+- запуск тестового HA: `cd dev && docker compose pull && docker compose up -d`
+- остановка тестового HA: `cd dev && docker compose down`
+- лог HA: `cd dev && docker compose logs --no-color homeassistant`

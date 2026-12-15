@@ -1,0 +1,13 @@
+{
+  "name": "obzor-plus-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('../custom_components/obzor_plus/frontend',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc && node scripts/copy-build.mjs",
+    "test": "node --test tests/manifest.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

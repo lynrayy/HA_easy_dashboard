@@ -1,0 +1,16 @@
+homeassistant:
+  name: Obzor+ test
+  latitude: 55.7558
+  longitude: 37.6173
+  elevation: 0
+  unit_system: metric
+  time_zone: Europe/Moscow
+
+frontend:
+
+lovelace:
+
+obzor_plus:
+
+logger:
+  default: info

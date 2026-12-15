@@ -1,0 +1,11 @@
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.5
+    container_name: obzor_plus_test
+    privileged: true
+    ports:
+      - "8123:8123"
+    restart: unless-stopped
+    volumes:
+      - ./configuration:/config
+      - ../custom_components:/config/custom_components:ro
