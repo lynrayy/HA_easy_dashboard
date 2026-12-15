@@ -3,7 +3,12 @@ export interface ObzorTileCard {
   entity: string;
   features?: Array<{ type: "light-brightness" }>;
   features_position?: "bottom";
-  grid_options?: { columns: number; rows: number };
+  grid_options?: {
+    columns: number | "full";
+    rows: number | "auto";
+    min_columns?: number;
+    min_rows?: number;
+  };
 }
 
 export interface ObzorHeadingCard {
@@ -25,17 +30,21 @@ export type ObzorCard =
   | Record<string, unknown>;
 
 export function createTileCard(
-  entityId: string,
-  includeBrightness = false
+  entityId: string
 ): ObzorTileCard {
-  const card: ObzorTileCard = {
+  return {
     type: "tile",
     entity: entityId,
-    grid_options: { columns: 6, rows: 2 },
+    grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
   };
-  if (includeBrightness && entityId.startsWith("light.")) {
+}
+
+export function createFavoriteTileCard(entityId: string): ObzorTileCard {
+  const card: ObzorTileCard = createTileCard(entityId);
+  card.grid_options = { columns: 6, rows: 2 };
+  card.features_position = "bottom";
+  if (entityId.startsWith("light.")) {
     card.features = [{ type: "light-brightness" }];
-    card.features_position = "bottom";
   }
   return card;
 }
@@ -66,13 +75,14 @@ export function createMainSection(cards: ObzorCard[]): Record<string, unknown> {
 export function createEntitySection(
   title: string,
   entityIds: string[],
-  includeBrightness = false,
+  _includeBrightness = false,
   emptyText?: string
 ): Record<string, unknown> {
   return {
+    type: "grid",
     cards: [
       createHeadingCard(title),
-      ...entityIds.map((entityId) => createTileCard(entityId, includeBrightness)),
+      ...entityIds.map((entityId) => createTileCard(entityId)),
       ...(entityIds.length === 0 && emptyText
         ? [{ type: "markdown", content: emptyText }]
         : []),

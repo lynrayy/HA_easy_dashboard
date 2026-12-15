@@ -1,12 +1,16 @@
-export function createTileCard(entityId, includeBrightness = false) {
-    const card = {
+export function createTileCard(entityId) {
+    return {
         type: "tile",
         entity: entityId,
-        grid_options: { columns: 6, rows: 2 },
+        grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
     };
-    if (includeBrightness && entityId.startsWith("light.")) {
+}
+export function createFavoriteTileCard(entityId) {
+    const card = createTileCard(entityId);
+    card.grid_options = { columns: 6, rows: 2 };
+    card.features_position = "bottom";
+    if (entityId.startsWith("light.")) {
         card.features = [{ type: "light-brightness" }];
-        card.features_position = "bottom";
     }
     return card;
 }
@@ -28,11 +32,12 @@ export function createMainSection(cards) {
         cards,
     };
 }
-export function createEntitySection(title, entityIds, includeBrightness = false, emptyText) {
+export function createEntitySection(title, entityIds, _includeBrightness = false, emptyText) {
     return {
+        type: "grid",
         cards: [
             createHeadingCard(title),
-            ...entityIds.map((entityId) => createTileCard(entityId, includeBrightness)),
+            ...entityIds.map((entityId) => createTileCard(entityId)),
             ...(entityIds.length === 0 && emptyText
                 ? [{ type: "markdown", content: emptyText }]
                 : []),

@@ -6,8 +6,10 @@ import {
   groupEntitiesByArea,
   isMobileEntity,
   resolveAreaId,
+  resolveAutomationAreaId,
 } from "../dist-tests/device-sections.js";
 import {
+  createFavoriteTileCard,
   createAutomationsSection,
   createEntitySection,
   createMainSection,
@@ -67,6 +69,51 @@ test("excludes phones and hidden or disabled entities", () => {
   assert.equal(resolveAreaId(hass, "sensor.hidden"), undefined);
 });
 
+test("includes area-linked template demo entities", () => {
+  const hass = {
+    states: {
+      "light.living_room_rgbw_1": {
+        entity_id: "light.living_room_rgbw_1",
+        state: "on",
+        attributes: {},
+      },
+      "sensor.living_room_phone_1_battery": {
+        entity_id: "sensor.living_room_phone_1_battery",
+        state: "82",
+        attributes: { device_class: "battery" },
+      },
+    },
+    entities: {
+      "light.living_room_rgbw_1": {
+        entity_id: "light.living_room_rgbw_1",
+        platform: "template",
+        area_id: "living_room",
+      },
+      "sensor.living_room_phone_1_battery": {
+        entity_id: "sensor.living_room_phone_1_battery",
+        platform: "template",
+        area_id: "living_room",
+      },
+    },
+  };
+
+  const grouped = groupEntitiesByArea(hass, "living_room");
+  assert.deepEqual(grouped.lighting, ["light.living_room_rgbw_1"]);
+  assert.deepEqual(grouped.mobile, ["sensor.living_room_phone_1_battery"]);
+});
+
+test("uses automation target area map before entity area fallback", () => {
+  const hass = hassWithEntities();
+  assert.equal(
+    resolveAutomationAreaId(
+      hass,
+      "automation.living_room_test",
+      { "automation.living_room_test": ["living_room"] }
+    ),
+    "living_room"
+  );
+});
+
 test("creates native heading and tile card configs", () => {
   assert.deepEqual(
     createHeadingCard("Living"),
@@ -88,7 +135,16 @@ test("creates native heading and tile card configs", () => {
   );
 
   assert.deepEqual(
-    createTileCard("light.kitchen", true),
+    createTileCard("light.kitchen"),
+    {
+      type: "tile",
+      entity: "light.kitchen",
+      grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+    }
+  );
+
+  assert.deepEqual(
+    createFavoriteTileCard("light.kitchen"),
     {
       type: "tile",
       entity: "light.kitchen",
@@ -123,6 +179,7 @@ test("keeps standard sections visible even when they have no entities", () => {
   assert.deepEqual(
     createEntitySection("Lighting", [], false, "No objects matching this section were found."),
     {
+      type: "grid",
       cards: [
         {
           type: "heading",
@@ -136,6 +193,13 @@ test("keeps standard sections visible even when they have no entities", () => {
       ],
     }
   );
+});
+
+test("uses default section span for three area sections", () => {
+  for (const title of ["Lighting", "Outlets", "Mobile"]) {
+    const section = createEntitySection(title, [], false, "No objects");
+    assert.equal(section.column_span, undefined);
+  }
 });
 
 test("creates full-width default-background automation section", () => {
@@ -172,3 +236,4 @@ test("renders Other with heading-card title typography variables", async () => {
   assert.match(source, /ha-heading-card-title-font-weight/);
   assert.match(source, /ha-heading-card-title-line-height/);
 });
+

@@ -9,13 +9,18 @@ const EXCLUDED_DEVICE_NAME_PARTS = [
 ];
 export function isRealEntity(hass, entityId) {
     const entry = hass.entities?.[entityId];
-    if (!entry || !entry.device_id)
+    if (!entry)
         return undefined;
     if (entry.hidden_by || entry.disabled_by || entry.entity_category)
         return undefined;
-    const device = hass.devices?.[entry.device_id];
-    if (!device || device.disabled_by)
+    if (entry.device_id) {
+        const device = hass.devices?.[entry.device_id];
+        if (!device || device.disabled_by)
+            return undefined;
+    }
+    else if (entry.platform !== "template") {
         return undefined;
+    }
     return entry;
 }
 export function resolveAreaId(hass, entityId) {
@@ -28,7 +33,10 @@ export function resolveAreaId(hass, entityId) {
         return undefined;
     return hass.devices?.[entry.device_id]?.area_id ?? undefined;
 }
-export function resolveAutomationAreaId(hass, entityId) {
+export function resolveAutomationAreaId(hass, entityId, automationAreas) {
+    const referencedAreas = automationAreas?.[entityId];
+    if (referencedAreas?.length)
+        return referencedAreas[0];
     const entry = hass.entities?.[entityId];
     if (!entry)
         return undefined;
@@ -55,9 +63,11 @@ function isExcludedMobileDevice(device) {
 }
 export function isMobileEntity(hass, entityId) {
     const entry = isRealEntity(hass, entityId);
-    if (!entry || !entry.device_id)
+    if (!entry)
         return false;
-    const device = hass.devices?.[entry.device_id];
+    const device = entry.device_id
+        ? hass.devices?.[entry.device_id]
+        : undefined;
     if (isExcludedMobileDevice(device))
         return false;
     const domain = entityId.split(".", 1)[0];
@@ -67,7 +77,7 @@ export function isMobileEntity(hass, entityId) {
         return false;
     return hass.states[entityId]?.attributes.device_class === "battery";
 }
-export function groupEntitiesByArea(hass, areaId) {
+export function groupEntitiesByArea(hass, areaId, automationAreas) {
     const result = {
         main: [],
         lighting: [],
@@ -79,7 +89,11 @@ export function groupEntitiesByArea(hass, areaId) {
     for (const entityId of Object.keys(hass.states)) {
         const domain = entityId.split(".", 1)[0];
         if (domain === "automation") {
-            if (resolveAutomationAreaId(hass, entityId) === areaId) {
+            const referencedAreas = automationAreas?.[entityId];
+            const belongsToArea = referencedAreas
+                ? referencedAreas.includes(areaId)
+                : resolveAutomationAreaId(hass, entityId) === areaId;
+            if (belongsToArea) {
                 result.automations.push(entityId);
             }
         }

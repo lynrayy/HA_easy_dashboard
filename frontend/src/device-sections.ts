@@ -54,11 +54,15 @@ export function isRealEntity(
   entityId: string
 ): ObzorEntityRegistryEntry | undefined {
   const entry = hass.entities?.[entityId];
-  if (!entry || !entry.device_id) return undefined;
+  if (!entry) return undefined;
   if (entry.hidden_by || entry.disabled_by || entry.entity_category) return undefined;
 
-  const device = hass.devices?.[entry.device_id];
-  if (!device || device.disabled_by) return undefined;
+  if (entry.device_id) {
+    const device = hass.devices?.[entry.device_id];
+    if (!device || device.disabled_by) return undefined;
+  } else if (entry.platform !== "template") {
+    return undefined;
+  }
   return entry;
 }
 
@@ -75,8 +79,11 @@ export function resolveAreaId(
 
 export function resolveAutomationAreaId(
   hass: ObzorGroupingHass,
-  entityId: string
+  entityId: string,
+  automationAreas?: Record<string, string[]>
 ): string | undefined {
+  const referencedAreas = automationAreas?.[entityId];
+  if (referencedAreas?.length) return referencedAreas[0];
   const entry = hass.entities?.[entityId];
   if (!entry) return undefined;
   if (entry.area_id) return entry.area_id;
@@ -107,8 +114,10 @@ export function isMobileEntity(
   entityId: string
 ): boolean {
   const entry = isRealEntity(hass, entityId);
-  if (!entry || !entry.device_id) return false;
-  const device = hass.devices?.[entry.device_id];
+  if (!entry) return false;
+  const device = entry.device_id
+    ? hass.devices?.[entry.device_id]
+    : undefined;
   if (isExcludedMobileDevice(device)) return false;
 
   const domain = entityId.split(".", 1)[0];
@@ -120,7 +129,8 @@ export function isMobileEntity(
 
 export function groupEntitiesByArea(
   hass: ObzorGroupingHass,
-  areaId: string
+  areaId: string,
+  automationAreas?: Record<string, string[]>
 ): ObzorGroupedEntities {
   const result: ObzorGroupedEntities = {
     main: [],
@@ -134,7 +144,12 @@ export function groupEntitiesByArea(
   for (const entityId of Object.keys(hass.states)) {
     const domain = entityId.split(".", 1)[0];
     if (domain === "automation") {
-      if (resolveAutomationAreaId(hass, entityId) === areaId) {
+      const referencedAreas = automationAreas?.[entityId];
+      const belongsToArea =
+        referencedAreas
+          ? referencedAreas.includes(areaId)
+          : resolveAutomationAreaId(hass, entityId) === areaId;
+      if (belongsToArea) {
         result.automations.push(entityId);
       }
     } else if (resolveAreaId(hass, entityId) === areaId) {

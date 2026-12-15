@@ -18,24 +18,20 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
         const areas = Object.values(hass.areas ?? {});
         const areaViews = createAreaViews(areas);
         const locale = getObzorLocale(hass.language);
+        const automationAreas = await hass.callWS({ type: "obzor_plus/automation_areas" });
         const standardEmptyText = hass.localize("ui.panel.lovelace.strategy.entities.no_entities") ||
             locale.emptySection;
         const views = areaViews.length > 0
             ? areaViews.map((areaView) => {
                 const areaId = areaView.path;
-                const grouped = groupEntitiesByArea(hass, areaId);
+                const grouped = groupEntitiesByArea(hass, areaId, automationAreas);
                 const sections = [
                     createMainSection([
                         createHeadingCard(locale.main),
                         createHeadingCard(locale.emptyMain, "mdi:emoticon-sad"),
                     ]),
                 ];
-                const addSection = (title, entityIds, brightness = false) => {
-                    sections.push(createEntitySection(title, entityIds, brightness, standardEmptyText));
-                };
-                addSection(locale.lighting, grouped.lighting, true);
-                addSection(locale.sockets, grouped.sockets);
-                addSection(locale.mobile, grouped.mobile);
+                sections.push(createEntitySection(locale.lighting, grouped.lighting, false, standardEmptyText), createEntitySection(locale.sockets, grouped.sockets, false, standardEmptyText), createEntitySection(locale.mobile, grouped.mobile, false, standardEmptyText));
                 sections.push(createAutomationsSection(locale.automations, grouped.automations, standardEmptyText));
                 sections.push({
                     cards: [
@@ -52,6 +48,7 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
                 return {
                     ...areaView,
                     type: "sections",
+                    max_columns: 3,
                     sections,
                 };
             })

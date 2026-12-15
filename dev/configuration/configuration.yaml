@@ -12,5 +12,153 @@ lovelace:
 
 obzor_plus:
 
+demo:
+
+automation: !include automations.yaml
+
+template:
+  - light:
+      - name: "Living Room RGBW 1"
+        unique_id: obzor_test_rgbw_1
+        state: "{{ is_state('light.living_room_rgbww_lights', 'on') }}"
+        level: "{{ state_attr('light.living_room_rgbww_lights', 'brightness') | int(128) }}"
+        rgbw: >-
+          {% set rgb = state_attr('light.living_room_rgbww_lights', 'rgbw_color') %}
+          {{ rgb if rgb else [255, 0, 0, 255] }}
+        turn_on:
+          action: light.turn_on
+          target:
+            entity_id: light.living_room_rgbww_lights
+        turn_off:
+          action: light.turn_off
+          target:
+            entity_id: light.living_room_rgbww_lights
+        set_rgbw:
+          action: light.turn_on
+          target:
+            entity_id: light.living_room_rgbww_lights
+          data:
+            rgbw: "{{ rgbw }}"
+
+      - name: "Living Room RGBW 2"
+        unique_id: obzor_test_rgbw_2
+        state: "{{ is_state('light.ceiling_lights', 'on') }}"
+        level: "{{ state_attr('light.ceiling_lights', 'brightness') | int(128) }}"
+        rgbw: "[255, 0, 64, 255]"
+        turn_on:
+          action: light.turn_on
+          target:
+            entity_id: light.ceiling_lights
+        turn_off:
+          action: light.turn_off
+          target:
+            entity_id: light.ceiling_lights
+        set_rgbw:
+          action: light.turn_on
+          target:
+            entity_id: light.ceiling_lights
+          data:
+            rgbw: "{{ rgbw }}"
+
+      - name: "Living Room RGBW 3"
+        unique_id: obzor_test_rgbw_3
+        state: "{{ is_state('light.kitchen_lights', 'on') }}"
+        level: "{{ state_attr('light.kitchen_lights', 'brightness') | int(128) }}"
+        rgbw: "[0, 255, 64, 255]"
+        turn_on:
+          action: light.turn_on
+          target:
+            entity_id: light.kitchen_lights
+        turn_off:
+          action: light.turn_off
+          target:
+            entity_id: light.kitchen_lights
+        set_rgbw:
+          action: light.turn_on
+          target:
+            entity_id: light.kitchen_lights
+          data:
+            rgbw: "{{ rgbw }}"
+
+      - name: "Living Room RGBW 4"
+        unique_id: obzor_test_rgbw_4
+        state: "{{ is_state('light.entrance_color_white_lights', 'on') }}"
+        level: "{{ state_attr('light.entrance_color_white_lights', 'brightness') | int(128) }}"
+        rgbw: "[64, 0, 255, 255]"
+        turn_on:
+          action: light.turn_on
+          target:
+            entity_id: light.entrance_color_white_lights
+        turn_off:
+          action: light.turn_off
+          target:
+            entity_id: light.entrance_color_white_lights
+        set_rgbw:
+          action: light.turn_on
+          target:
+            entity_id: light.entrance_color_white_lights
+          data:
+            rgbw: "{{ rgbw }}"
+
+      - name: "Living Room RGB 1"
+        unique_id: obzor_test_rgb_1
+        state: "{{ is_state('light.office_rgbw_lights', 'on') }}"
+        level: "{{ state_attr('light.office_rgbw_lights', 'brightness') | int(128) }}"
+        rgb: "[255, 128, 0]"
+        turn_on:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+        turn_off:
+          action: light.turn_off
+          target:
+            entity_id: light.office_rgbw_lights
+        set_rgb:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            rgb: "{{ rgb }}"
+
+  - switch:
+      - name: "Living Room Outlet 1"
+        unique_id: obzor_test_outlet_1
+        state: "{{ is_state('switch.decorative_lights', 'on') }}"
+        turn_on:
+          action: switch.turn_on
+          target:
+            entity_id: switch.decorative_lights
+        turn_off:
+          action: switch.turn_off
+          target:
+            entity_id: switch.decorative_lights
+
+      - name: "Living Room Outlet 2"
+        unique_id: obzor_test_outlet_2
+        state: "{{ is_state('switch.ac', 'on') }}"
+        turn_on:
+          action: switch.turn_on
+          target:
+            entity_id: switch.ac
+        turn_off:
+          action: switch.turn_off
+          target:
+            entity_id: switch.ac
+
+  - sensor:
+      - name: "Living Room Phone 1 Battery"
+        unique_id: obzor_test_phone_1_battery
+        state: 82
+        unit_of_measurement: "%"
+        device_class: battery
+        state_class: measurement
+
+      - name: "Living Room Phone 2 Battery"
+        unique_id: obzor_test_phone_2_battery
+        state: 64
+        unit_of_measurement: "%"
+        device_class: battery
+        state_class: measurement
+
 logger:
   default: info

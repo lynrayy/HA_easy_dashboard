@@ -3,6 +3,8 @@
 from pathlib import Path
 
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.components import websocket_api
+from homeassistant.components.automation import areas_in_automation
 from homeassistant.components.lovelace.const import (
     LOVELACE_DATA,
     MODE_STORAGE,
@@ -13,9 +15,31 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, FRONTEND_MODULE_URL
 
 
+@websocket_api.async_response
+async def websocket_get_automation_areas(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Get area references for automation entities."""
+    result = {}
+    for entity_id in hass.states.async_entity_ids("automation"):
+        result[entity_id] = areas_in_automation(hass, entity_id)
+    connection.send_result(msg["id"], result)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Obzor+ integration."""
     hass.data.setdefault(DOMAIN, {})
+
+    websocket_api.async_register_command(
+        hass,
+        "obzor_plus/automation_areas",
+        websocket_get_automation_areas,
+        websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
+            {"type": "obzor_plus/automation_areas"}
+        ),
+    )
 
     frontend_dir = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(

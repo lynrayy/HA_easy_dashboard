@@ -1,0 +1,11 @@
+- id: obzor_living_room_test
+  alias: Living Room test automation
+  description: Test automation for Obzor+ Living Room area
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: sun.sun
+  actions:
+    - action: light.turn_on
+      target:
+        area_id: living_room
