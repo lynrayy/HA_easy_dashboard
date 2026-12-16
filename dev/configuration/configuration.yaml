@@ -12,6 +12,8 @@ lovelace:
 
 obzor_plus:
 
+obzor_test_plug:
+
 demo:
 
 automation: !include automations.yaml
@@ -20,85 +22,173 @@ template:
   - light:
       - name: "Living Room RGBW 1"
         unique_id: obzor_test_rgbw_1
-        state: "{{ is_state('light.living_room_rgbww_lights', 'on') }}"
-        level: "{{ state_attr('light.living_room_rgbww_lights', 'brightness') | int(128) }}"
+        state: "{{ is_state('light.office_rgbw_lights', 'on') }}"
+        level: "{{ state_attr('light.office_rgbw_lights', 'brightness') | int(128) }}"
+        temperature: "{{ (1000000 / (state_attr('light.ceiling_lights', 'color_temp_kelvin') | float(3000))) | round(0) | int }}"
+        hs: "{{ state_attr('light.office_rgbw_lights', 'hs_color') or [0, 100] }}"
+        min_mireds: 153
+        max_mireds: 500
         rgbw: >-
-          {% set rgb = state_attr('light.living_room_rgbww_lights', 'rgbw_color') %}
+          {% set rgb = state_attr('light.office_rgbw_lights', 'rgbw_color') %}
           {{ rgb if rgb else [255, 0, 0, 255] }}
         turn_on:
           action: light.turn_on
           target:
-            entity_id: light.living_room_rgbww_lights
+            entity_id: light.office_rgbw_lights
         turn_off:
           action: light.turn_off
           target:
-            entity_id: light.living_room_rgbww_lights
+            entity_id: light.office_rgbw_lights
+        set_level:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            brightness: "{{ brightness }}"
+        set_temperature:
+          action: light.turn_on
+          target:
+            entity_id: light.ceiling_lights
+          data:
+            color_temp_kelvin: "{{ color_temp_kelvin }}"
+        set_hs:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            hs_color: "{{ hs }}"
         set_rgbw:
           action: light.turn_on
           target:
-            entity_id: light.living_room_rgbww_lights
+            entity_id: light.office_rgbw_lights
           data:
-            rgbw: "{{ rgbw }}"
+            rgbw_color: "{{ rgbw }}"
 
       - name: "Living Room RGBW 2"
         unique_id: obzor_test_rgbw_2
-        state: "{{ is_state('light.ceiling_lights', 'on') }}"
-        level: "{{ state_attr('light.ceiling_lights', 'brightness') | int(128) }}"
-        rgbw: "[255, 0, 64, 255]"
+        state: "{{ is_state('light.office_rgbw_lights', 'on') }}"
+        level: "{{ state_attr('light.office_rgbw_lights', 'brightness') | int(128) }}"
+        temperature: "{{ (1000000 / (state_attr('light.ceiling_lights', 'color_temp_kelvin') | float(3000))) | round(0) | int }}"
+        hs: "{{ state_attr('light.office_rgbw_lights', 'hs_color') or [0, 100] }}"
+        min_mireds: 153
+        max_mireds: 500
+        rgbw: "{{ state_attr('light.office_rgbw_lights', 'rgbw_color') or [255, 0, 64, 255] }}"
         turn_on:
           action: light.turn_on
           target:
-            entity_id: light.ceiling_lights
+            entity_id: light.office_rgbw_lights
         turn_off:
           action: light.turn_off
           target:
-            entity_id: light.ceiling_lights
-        set_rgbw:
+            entity_id: light.office_rgbw_lights
+        set_level:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            brightness: "{{ brightness }}"
+        set_temperature:
           action: light.turn_on
           target:
             entity_id: light.ceiling_lights
           data:
-            rgbw: "{{ rgbw }}"
+            color_temp_kelvin: "{{ color_temp_kelvin }}"
+        set_hs:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            hs_color: "{{ hs }}"
+        set_rgbw:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            rgbw_color: "{{ rgbw }}"
 
       - name: "Living Room RGBW 3"
         unique_id: obzor_test_rgbw_3
-        state: "{{ is_state('light.kitchen_lights', 'on') }}"
-        level: "{{ state_attr('light.kitchen_lights', 'brightness') | int(128) }}"
-        rgbw: "[0, 255, 64, 255]"
+        state: "{{ is_state('light.office_rgbw_lights', 'on') }}"
+        level: "{{ state_attr('light.office_rgbw_lights', 'brightness') | int(128) }}"
+        temperature: "{{ (1000000 / (state_attr('light.ceiling_lights', 'color_temp_kelvin') | float(3000))) | round(0) | int }}"
+        hs: "{{ state_attr('light.office_rgbw_lights', 'hs_color') or [0, 100] }}"
+        min_mireds: 153
+        max_mireds: 500
+        rgbw: "{{ state_attr('light.office_rgbw_lights', 'rgbw_color') or [0, 255, 64, 255] }}"
         turn_on:
           action: light.turn_on
           target:
-            entity_id: light.kitchen_lights
+            entity_id: light.office_rgbw_lights
         turn_off:
           action: light.turn_off
           target:
-            entity_id: light.kitchen_lights
+            entity_id: light.office_rgbw_lights
+        set_level:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            brightness: "{{ brightness }}"
+        set_temperature:
+          action: light.turn_on
+          target:
+            entity_id: light.ceiling_lights
+          data:
+            color_temp_kelvin: "{{ color_temp_kelvin }}"
+        set_hs:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            hs_color: "{{ hs }}"
         set_rgbw:
           action: light.turn_on
           target:
-            entity_id: light.kitchen_lights
+            entity_id: light.office_rgbw_lights
           data:
-            rgbw: "{{ rgbw }}"
+            rgbw_color: "{{ rgbw }}"
 
       - name: "Living Room RGBW 4"
         unique_id: obzor_test_rgbw_4
-        state: "{{ is_state('light.entrance_color_white_lights', 'on') }}"
-        level: "{{ state_attr('light.entrance_color_white_lights', 'brightness') | int(128) }}"
-        rgbw: "[64, 0, 255, 255]"
+        state: "{{ is_state('light.office_rgbw_lights', 'on') }}"
+        level: "{{ state_attr('light.office_rgbw_lights', 'brightness') | int(128) }}"
+        temperature: "{{ (1000000 / (state_attr('light.ceiling_lights', 'color_temp_kelvin') | float(3000))) | round(0) | int }}"
+        hs: "{{ state_attr('light.office_rgbw_lights', 'hs_color') or [0, 100] }}"
+        min_mireds: 153
+        max_mireds: 500
+        rgbw: "{{ state_attr('light.office_rgbw_lights', 'rgbw_color') or [64, 0, 255, 255] }}"
         turn_on:
           action: light.turn_on
           target:
-            entity_id: light.entrance_color_white_lights
+            entity_id: light.office_rgbw_lights
         turn_off:
           action: light.turn_off
           target:
-            entity_id: light.entrance_color_white_lights
+            entity_id: light.office_rgbw_lights
+        set_level:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            brightness: "{{ brightness }}"
+        set_temperature:
+          action: light.turn_on
+          target:
+            entity_id: light.ceiling_lights
+          data:
+            color_temp_kelvin: "{{ color_temp_kelvin }}"
+        set_hs:
+          action: light.turn_on
+          target:
+            entity_id: light.office_rgbw_lights
+          data:
+            hs_color: "{{ hs }}"
         set_rgbw:
           action: light.turn_on
           target:
-            entity_id: light.entrance_color_white_lights
+            entity_id: light.office_rgbw_lights
           data:
-            rgbw: "{{ rgbw }}"
+            rgbw_color: "{{ rgbw }}"
 
       - name: "Living Room RGB 1"
         unique_id: obzor_test_rgb_1
@@ -118,7 +208,7 @@ template:
           target:
             entity_id: light.office_rgbw_lights
           data:
-            rgb: "{{ rgb }}"
+            rgb_color: "{{ rgb }}"
 
   - switch:
       - name: "Living Room Outlet 1"

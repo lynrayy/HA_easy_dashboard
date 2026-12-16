@@ -8,4 +8,5 @@ services:
     restart: unless-stopped
     volumes:
       - ./configuration:/config
-      - ../custom_components:/config/custom_components:ro
+      - ../custom_components/obzor_plus:/config/custom_components/obzor_plus:ro
+      - ./custom_components/obzor_test_plug:/config/custom_components/obzor_test_plug:ro

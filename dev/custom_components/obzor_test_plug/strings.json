@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "import": {
+        "title": "Obzor+ test plug",
+        "description": "Creates a test outlet with voltage and power sensors."
+      }
+    },
+    "abort": {
+      "already_configured": "The test plug is already configured."
+    }
+  }
+}

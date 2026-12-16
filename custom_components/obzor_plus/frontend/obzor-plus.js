@@ -1,9 +1,10 @@
-import { createAreaViews } from "./areas.js";
-import "./other-section-card.js";
-import "./favorites.js";
-import { groupEntitiesByArea } from "./device-sections.js";
-import { getObzorLocale } from "./localization.js";
-import { createMainSection, createTileCard, createEntitySection, createAutomationsSection, } from "./sections.js";
+import { createAreaViews } from "./areas.js?v=a46af252f478db68";
+import "./favorite-cards.js?v=a46af252f478db68";
+import "./other-section-card.js?v=a46af252f478db68";
+import "./favorites.js?v=a46af252f478db68";
+import { groupEntitiesByArea, groupOtherEntitiesByDomain, shouldRegenerateForRegistryChanges, } from "./device-sections.js?v=a46af252f478db68";
+import { getObzorLocale } from "./localization.js?v=a46af252f478db68";
+import { createMainSection, createTileCard, createEntitySection, createAutomationsSection, } from "./sections.js?v=a46af252f478db68";
 const obzorWindow = window;
 function localeKey(language) {
     return language.slice(0, 2);
@@ -44,6 +45,7 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
                 ];
                 sections.push(createEntitySection(locale.lighting, grouped.lighting, false, standardEmptyText, localeKey(hass.language)), createEntitySection(locale.sockets, grouped.sockets, false, standardEmptyText, localeKey(hass.language)), createEntitySection(locale.mobile, grouped.mobile, false, standardEmptyText, localeKey(hass.language)));
                 sections.push(createAutomationsSection(locale.automations, grouped.automations, standardEmptyText));
+                const otherGroups = groupOtherEntitiesByDomain(grouped.other);
                 sections.push({
                     cards: [
                         {
@@ -52,7 +54,10 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
                             emptyText: standardEmptyText,
                             expandLabel: locale.expand,
                             collapseLabel: locale.collapse,
-                            cards: grouped.other.map((entityId) => createTileCard(entityId, localeKey(hass.language))),
+                            groups: otherGroups.map(({ domain, entityIds }) => ({
+                                domain,
+                                cards: entityIds.map((entityId) => createTileCard(entityId, localeKey(hass.language))),
+                            })),
                         },
                     ],
                 });
@@ -74,7 +79,7 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
     }
     static registryDependencies = ["areas", "entities", "devices"];
     static shouldRegenerate(_config, oldHass, newHass) {
-        return JSON.stringify(oldHass.areas ?? {}) !== JSON.stringify(newHass.areas ?? {});
+        return shouldRegenerateForRegistryChanges(oldHass, newHass);
     }
     static noEditor = true;
     static getCreateSuggestions(hass) {

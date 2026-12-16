@@ -1,8 +1,10 @@
 export interface ObzorTileCard {
+  [key: string]: unknown;
   type: "tile";
   entity: string;
-  features?: Array<{ type: "light-brightness" }>;
-  features_position?: "bottom";
+  features?: Array<{ type: string; [key: string]: unknown }>;
+  features_position?: "bottom" | "inline";
+  hide_state?: boolean;
   grid_options?: {
     columns: number | "full";
     rows: number | "auto";
@@ -40,16 +42,31 @@ export function createTileCard(
   };
 }
 
-export function createFavoriteTileCard(entityId: string): ObzorTileCard {
+export function createFavoriteCardConfig(entityId: string): Record<string, unknown> {
+  if (entityId.startsWith("light.")) {
+    return {
+      type: "custom:obzor-plus-light-card",
+      entity: entityId,
+      grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+    };
+  }
+  if (entityId.startsWith("switch.")) {
+    return {
+      type: "custom:obzor-plus-outlet-card",
+      entity: entityId,
+      grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+    };
+  }
   const card: ObzorTileCard = {
     type: "tile",
     entity: entityId,
-    grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+    grid_options: { columns: 7, rows: "auto" },
   };
-  card.grid_options = { columns: 6, rows: 2 };
-  card.features_position = "bottom";
-  if (entityId.startsWith("light.")) {
-    card.features = [{ type: "light-brightness" }];
+  if (entityId.startsWith("vacuum.")) {
+    card.features = [
+      { type: "vacuum-commands", commands: ["start_pause", "stop", "return_home"] },
+    ];
+    card.features_position = "bottom";
   }
   return card;
 }

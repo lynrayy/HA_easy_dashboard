@@ -114,3 +114,20 @@ export function groupEntitiesByArea(hass, areaId, automationAreas) {
     }
     return result;
 }
+export function groupOtherEntitiesByDomain(entityIds) {
+    const groups = new Map();
+    for (const entityId of entityIds) {
+        const [domain] = entityId.split(".", 1);
+        const entities = groups.get(domain) ?? [];
+        entities.push(entityId);
+        groups.set(domain, entities);
+    }
+    return [...groups.entries()]
+        .sort(([first], [second]) => first.localeCompare(second))
+        .map(([domain, ids]) => ({ domain, entityIds: ids }));
+}
+export function shouldRegenerateForRegistryChanges(oldHass, newHass) {
+    return (oldHass.entities !== newHass.entities ||
+        oldHass.devices !== newHass.devices ||
+        oldHass.areas !== newHass.areas);
+}

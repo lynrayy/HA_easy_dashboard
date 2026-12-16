@@ -5,6 +5,9 @@ import {
   type ObzorGroupingHass,
 } from "./device-sections.js";
 import { getObzorLocale } from "./localization.js";
+import { createFavoriteCardConfig } from "./sections.js";
+import "./favorite-cards.js";
+import "./favorite-controls.js";
 
 interface FavoriteConnection {
   subscribeMessage<T>(
@@ -84,9 +87,9 @@ class ObzorPlusMainSection extends HTMLElement {
       this._render();
     } else {
       this.shadowRoot
-        ?.querySelectorAll<HTMLElement>("ha-card, ha-tile-card, hui-tile-card, hui-heading-card")
+        ?.querySelectorAll<HTMLElement & { hass?: FavoriteEntityHass }>(".favorite-card, ha-card, ha-tile-card, hui-tile-card, hui-heading-card")
         .forEach((card) => {
-          (card as HTMLElement & { hass?: FavoriteEntityHass }).hass = hass;
+          card.hass = hass;
         });
     }
   }
@@ -140,7 +143,9 @@ class ObzorPlusMainSection extends HTMLElement {
         .manage-button:hover,.row-action:hover,.close-button:hover{background:var(--secondary-background-color)}
         .manage-button:focus-visible,.row-action:focus-visible,.close-button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
         .manage-button ha-icon,.row-action ha-icon,.close-button ha-icon{--mdc-icon-size:24px}
-        .favorite-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .favorite-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:start}
+        .favorite-card{grid-column:span 3;min-width:0}
+        .favorite-card--narrow{grid-column:span 2}
         .empty-card{grid-column:1/-1}
         dialog.manager{width:min(920px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 48px);padding:0;border:0;border-radius:16px;background:var(--card-background-color);color:var(--primary-text-color);box-shadow:var(--ha-card-box-shadow,0 8px 28px #0005);overflow:hidden}
         dialog.manager::backdrop{background:rgba(0,0,0,.4)}
@@ -156,7 +161,9 @@ class ObzorPlusMainSection extends HTMLElement {
         .manage-row{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:4px;align-items:center;min-width:0}
         .manage-row ha-card{width:100%;min-width:0}
         .empty-message{padding:10px 0;color:var(--secondary-text-color)}
-        @media(max-width:700px){.favorite-grid{grid-template-columns:1fr}.entity-list{grid-template-columns:1fr}dialog.manager{width:calc(100vw - 20px);max-height:calc(100vh - 20px);border-radius:12px}.dialog-layout{max-height:calc(100vh - 20px)}.dialog-header{padding:12px 16px}.dialog-content{padding:14px 16px 20px}}
+        @media(max-width:1040px){.favorite-card{grid-column:span 6}.favorite-card--narrow{grid-column:span 4}}
+        @media(max-width:560px){.favorite-card{grid-column:span 12}.favorite-card--narrow{grid-column:span 8}}
+        @media(max-width:700px){.entity-list{grid-template-columns:1fr}dialog.manager{width:calc(100vw - 20px);max-height:calc(100vh - 20px);border-radius:12px}.dialog-layout{max-height:calc(100vh - 20px)}.dialog-header{padding:12px 16px}.dialog-content{padding:14px 16px 20px}}
       </style>
       <section class="section">
         <div class="section-heading">
@@ -250,7 +257,7 @@ class ObzorPlusMainSection extends HTMLElement {
       favoriteList.append(emptyMessage);
     } else {
       for (const entityId of favorites) {
-        favoriteGrid.append(this._createTile(helpers, hass, entityId));
+        favoriteGrid.append(this._createFavoriteCard(helpers, hass, entityId));
         favoriteList.append(
           this._createManageRow(helpers, hass, entityId, locale.removeFavorite, "mdi:minus", () =>
             this._toggleFavorite(entityId)
@@ -304,16 +311,17 @@ class ObzorPlusMainSection extends HTMLElement {
     }
   }
 
-  private _createTile(
+  private _createFavoriteCard(
     helpers: CardHelpers,
     hass: FavoriteEntityHass,
     entityId: string
-  ): HTMLElement & { hass?: unknown } {
-    const tile = helpers.createCardElement({
-      type: "tile",
-      entity: entityId,
-      grid_options: GRID_OPTIONS,
-    });
+  ): HTMLElement & { hass?: unknown; setConfig?: (config: Record<string, unknown>) => void } {
+    const config = createFavoriteCardConfig(entityId);
+    const tile = helpers.createCardElement(config);
+    tile.classList.add("favorite-card");
+    if (entityId.startsWith("switch.") || entityId.startsWith("vacuum.")) {
+      tile.classList.add("favorite-card--narrow");
+    }
     tile.hass = hass;
     return tile;
   }
@@ -328,7 +336,13 @@ class ObzorPlusMainSection extends HTMLElement {
   ): HTMLElement {
     const row = document.createElement("div");
     row.className = "manage-row";
-    row.append(this._createTile(helpers, hass, entityId));
+    const tile = helpers.createCardElement({
+      type: "tile",
+      entity: entityId,
+      grid_options: GRID_OPTIONS,
+    });
+    tile.hass = hass;
+    row.append(tile);
     const button = document.createElement("button");
     button.className = "row-action";
     button.type = "button";

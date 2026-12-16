@@ -26,6 +26,7 @@ export interface ObzorState {
 
 export interface ObzorGroupingHass {
   states: Record<string, ObzorState>;
+  areas?: Record<string, unknown>;
   entities?: Record<string, ObzorEntityRegistryEntry>;
   devices?: Record<string, ObzorDeviceRegistryEntry>;
 }
@@ -37,6 +38,11 @@ export interface ObzorGroupedEntities {
   mobile: string[];
   automations: string[];
   other: string[];
+}
+
+export interface ObzorOtherEntityGroup {
+  domain: string;
+  entityIds: string[];
 }
 
 const EXCLUDED_DEVICE_NAME_PARTS = [
@@ -166,4 +172,30 @@ export function groupEntitiesByArea(
   }
 
   return result;
+}
+
+export function groupOtherEntitiesByDomain(
+  entityIds: string[]
+): ObzorOtherEntityGroup[] {
+  const groups = new Map<string, string[]>();
+  for (const entityId of entityIds) {
+    const [domain] = entityId.split(".", 1);
+    const entities = groups.get(domain) ?? [];
+    entities.push(entityId);
+    groups.set(domain, entities);
+  }
+  return [...groups.entries()]
+    .sort(([first], [second]) => first.localeCompare(second))
+    .map(([domain, ids]) => ({ domain, entityIds: ids }));
+}
+
+export function shouldRegenerateForRegistryChanges(
+  oldHass: ObzorGroupingHass,
+  newHass: ObzorGroupingHass
+): boolean {
+  return (
+    oldHass.entities !== newHass.entities ||
+    oldHass.devices !== newHass.devices ||
+    oldHass.areas !== newHass.areas
+  );
 }

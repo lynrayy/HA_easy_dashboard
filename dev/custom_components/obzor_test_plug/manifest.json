@@ -1,0 +1,10 @@
+{
+  "domain": "obzor_test_plug",
+  "name": "Obzor+ Test Plug",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["sensor", "switch"],
+  "documentation": "https://example.invalid/obzor-test-plug",
+  "iot_class": "local_push",
+  "version": "1.0.0"
+}

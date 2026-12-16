@@ -7,9 +7,11 @@ import {
   isMobileEntity,
   resolveAreaId,
   resolveAutomationAreaId,
+  groupOtherEntitiesByDomain,
+  shouldRegenerateForRegistryChanges,
 } from "../dist-tests/device-sections.js";
 import {
-  createFavoriteTileCard,
+  createFavoriteCardConfig,
   createAutomationsSection,
   createEntitySection,
   createMainSection,
@@ -67,6 +69,42 @@ test("excludes phones and hidden or disabled entities", () => {
   assert.equal(isMobileEntity(hass, "sensor.phone_battery"), false);
   assert.equal(isMobileEntity(hass, "sensor.vacuum_battery"), true);
   assert.equal(resolveAreaId(hass, "sensor.hidden"), undefined);
+});
+
+test("groups every remaining entity by its domain, including new domains", () => {
+  assert.deepEqual(
+    groupOtherEntitiesByDomain([
+      "sensor.room_temperature",
+      "humidifier.room",
+      "sensor.room_humidity",
+      "cover.window",
+    ]),
+    [
+      { domain: "cover", entityIds: ["cover.window"] },
+      { domain: "humidifier", entityIds: ["humidifier.room"] },
+      {
+        domain: "sensor",
+        entityIds: ["sensor.room_temperature", "sensor.room_humidity"],
+      },
+    ]
+  );
+});
+
+test("regenerates the dashboard when entities, devices, or areas change", () => {
+  const hass = hassWithEntities();
+  assert.equal(shouldRegenerateForRegistryChanges(hass, hass), false);
+  assert.equal(
+    shouldRegenerateForRegistryChanges(hass, { ...hass, entities: { ...hass.entities } }),
+    true
+  );
+  assert.equal(
+    shouldRegenerateForRegistryChanges(hass, { ...hass, devices: { ...hass.devices } }),
+    true
+  );
+  assert.equal(
+    shouldRegenerateForRegistryChanges(hass, { ...hass, areas: {} }),
+    true
+  );
 });
 
 test("includes area-linked template demo entities", () => {
@@ -152,16 +190,30 @@ test("creates native heading and tile card configs", () => {
     }
   );
 
-  assert.deepEqual(
-    createFavoriteTileCard("light.kitchen"),
-    {
-      type: "tile",
-      entity: "light.kitchen",
-      grid_options: { columns: 6, rows: 2 },
-      features: [{ type: "light-brightness" }],
-      features_position: "bottom",
-    }
-  );
+  assert.deepEqual(createFavoriteCardConfig("light.kitchen"), {
+    type: "custom:obzor-plus-light-card",
+    entity: "light.kitchen",
+    grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+  });
+
+  assert.deepEqual(createFavoriteCardConfig("switch.outlet"), {
+    type: "custom:obzor-plus-outlet-card",
+    entity: "switch.outlet",
+    grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+  });
+
+  assert.deepEqual(createFavoriteCardConfig("vacuum.robot"), {
+    type: "tile",
+    entity: "vacuum.robot",
+    grid_options: { columns: 7, rows: "auto" },
+    features_position: "bottom",
+    features: [
+      {
+        type: "vacuum-commands",
+        commands: ["start_pause", "stop", "return_home"],
+      },
+    ],
+  });
 });
 
 test("creates a full-width green Main section with 25 percent opacity", () => {

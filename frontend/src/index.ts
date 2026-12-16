@@ -1,7 +1,12 @@
 import { createAreaViews } from "./areas.js";
+import "./favorite-cards.js";
 import "./other-section-card.js";
 import "./favorites.js";
-import { groupEntitiesByArea } from "./device-sections.js";
+import {
+  groupEntitiesByArea,
+  groupOtherEntitiesByDomain,
+  shouldRegenerateForRegistryChanges,
+} from "./device-sections.js";
 import { getObzorLocale } from "./localization.js";
 import {
   createHeadingCard,
@@ -104,7 +109,8 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
               )
             );
 
-            sections.push({
+    const otherGroups = groupOtherEntitiesByDomain(grouped.other);
+    sections.push({
               cards: [
                 {
                   type: "custom:obzor-other-section-card",
@@ -112,7 +118,12 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
                   emptyText: standardEmptyText,
                   expandLabel: locale.expand,
                   collapseLabel: locale.collapse,
-                  cards: grouped.other.map((entityId) => createTileCard(entityId, localeKey(hass.language))),
+          groups: otherGroups.map(({ domain, entityIds }) => ({
+            domain,
+            cards: entityIds.map((entityId) =>
+              createTileCard(entityId, localeKey(hass.language))
+            ),
+          })),
                 },
               ],
             });
@@ -141,7 +152,7 @@ class ObzorPlusDashboardStrategy extends HTMLElement {
     oldHass: LovelaceHass,
     newHass: LovelaceHass
   ): boolean {
-    return JSON.stringify(oldHass.areas ?? {}) !== JSON.stringify(newHass.areas ?? {});
+    return shouldRegenerateForRegistryChanges(oldHass, newHass);
   }
 
   static noEditor = true;

@@ -5,16 +5,31 @@ export function createTileCard(entityId, _locale) {
         grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
     };
 }
-export function createFavoriteTileCard(entityId) {
+export function createFavoriteCardConfig(entityId) {
+    if (entityId.startsWith("light.")) {
+        return {
+            type: "custom:obzor-plus-light-card",
+            entity: entityId,
+            grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+        };
+    }
+    if (entityId.startsWith("switch.")) {
+        return {
+            type: "custom:obzor-plus-outlet-card",
+            entity: entityId,
+            grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+        };
+    }
     const card = {
         type: "tile",
         entity: entityId,
-        grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+        grid_options: { columns: 7, rows: "auto" },
     };
-    card.grid_options = { columns: 6, rows: 2 };
-    card.features_position = "bottom";
-    if (entityId.startsWith("light.")) {
-        card.features = [{ type: "light-brightness" }];
+    if (entityId.startsWith("vacuum.")) {
+        card.features = [
+            { type: "vacuum-commands", commands: ["start_pause", "stop", "return_home"] },
+        ];
+        card.features_position = "bottom";
     }
     return card;
 }

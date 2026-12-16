@@ -1,4 +1,4 @@
-import { isRealEntity, resolveAreaId } from "./device-sections.js";
+import { isRealEntity, resolveAreaId } from "./device-sections.js?v=a46af252f478db68";
 export function favoriteEntityIds(hass, areaId, deviceIds, entityIds = []) {
     const favorites = new Set(deviceIds);
     const favoriteEntities = new Set(entityIds);

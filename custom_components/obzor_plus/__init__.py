@@ -55,12 +55,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if lovelace_data is not None and lovelace_data.resource_mode == MODE_STORAGE:
         resources = lovelace_data.resources
         await resources.async_get_info()
-        if not any(
-            resource.get("url") == FRONTEND_MODULE_URL
-            for resource in resources.data.values()
-        ):
+        version_file = frontend_dir / "frontend-version.txt"
+        version = (
+            (
+                await hass.async_add_executor_job(version_file.read_text, "utf-8")
+            ).strip()
+            if await hass.async_add_executor_job(version_file.is_file)
+            else ""
+        )
+        frontend_module_url = (
+            f"{FRONTEND_MODULE_URL}?v={version}" if version else FRONTEND_MODULE_URL
+        )
+        obzor_resources = [
+            (resource_id, resource)
+            for resource_id, resource in resources.data.items()
+            if resource.get("url", "").split("?", 1)[0] == FRONTEND_MODULE_URL
+        ]
+        if not obzor_resources:
             await resources.async_create_item(
-                {"url": FRONTEND_MODULE_URL, "res_type": "module"}
+                {"url": frontend_module_url, "res_type": "module"}
             )
+        else:
+            resource_id, current_resource = obzor_resources[0]
+            if current_resource.get("url") != frontend_module_url:
+                await resources.async_update_item(
+                    resource_id, {"url": frontend_module_url}
+                )
 
     return True

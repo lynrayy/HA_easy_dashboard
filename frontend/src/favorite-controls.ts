@@ -1,0 +1,330 @@
+import type { ObzorGroupingHass } from "./device-sections.js";
+import {
+  currentLightHsColor,
+  getLightModeGroups,
+  rememberLightHue,
+  type LightControlMode,
+} from "./favorite-controls-data.js";
+import { getObzorLocale } from "./localization.js";
+
+interface ControlHass extends ObzorGroupingHass {
+  language: string;
+  locale?: unknown;
+  callService(
+    domain: string,
+    service: string,
+    serviceData: Record<string, unknown>
+  ): Promise<unknown>;
+}
+
+interface FeatureContext {
+  entity_id?: string;
+}
+
+interface LightModeSelection {
+  active: LightControlMode;
+  white: LightControlMode;
+  rgb: LightControlMode;
+}
+
+const LIGHT_MODE_BY_ENTITY = new Map<string, LightModeSelection>();
+const LIGHT_SERVICE_INTERVAL_MS = 500;
+
+function modeLabel(
+  mode: LightControlMode,
+  locale: ReturnType<typeof getObzorLocale>
+): string {
+  switch (mode) {
+    case "brightness":
+      return locale.brightness;
+    case "color_temp":
+      return locale.colorTemperature;
+    case "hue":
+      return locale.color;
+    case "saturation":
+      return locale.saturation;
+  }
+}
+
+function modeIcon(mode: LightControlMode): string {
+  switch (mode) {
+    case "brightness":
+      return "mdi:brightness-6";
+    case "color_temp":
+      return "mdi:thermometer";
+    case "hue":
+      return "mdi:palette";
+    case "saturation":
+      return "mdi:gradient-horizontal";
+  }
+}
+
+function nextGroupMode(
+  group: "white" | "rgb",
+  current: LightControlMode,
+  groups: ReturnType<typeof getLightModeGroups>
+): LightControlMode {
+  const modes = groups[group];
+  if (modes.length < 2) return modes[0] ?? current;
+  return modes[(modes.indexOf(current) + 1) % modes.length];
+}
+
+class ObzorPlusLightModeFeature extends HTMLElement {
+  private _hass?: ControlHass;
+  private _context?: FeatureContext;
+  private _config?: Record<string, unknown>;
+  private _isDragging = false;
+  private _lastServiceAt = 0;
+  private _lastServiceSignature?: string;
+  private _pendingServiceData?: Record<string, unknown>;
+  private _pendingServiceTimer?: number;
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  setConfig(config: Record<string, unknown>): void {
+    this._config = config;
+    this._render();
+  }
+
+  set hass(hass: ControlHass) {
+    this._hass = hass;
+    if (this._isDragging) return;
+    this._render();
+  }
+
+  set context(context: FeatureContext) {
+    this._context = context;
+    this._render();
+  }
+
+  private _render(): void {
+    const root = this.shadowRoot;
+    const entityId = this._context?.entity_id;
+    const stateObj = entityId ? this._hass?.states[entityId] : undefined;
+    if (!root || !this._hass || !entityId || !stateObj || !this._config) return;
+
+    const groups = getLightModeGroups(stateObj.attributes);
+    const modes = [...groups.white, ...groups.rgb];
+    if (!modes.length) {
+      root.replaceChildren();
+      return;
+    }
+    let selection = LIGHT_MODE_BY_ENTITY.get(entityId);
+    if (!selection || !modes.includes(selection.active)) {
+      selection = {
+        active: groups.white[0] ?? groups.rgb[0],
+        white: groups.white[0] ?? "brightness",
+        rgb: groups.rgb[0] ?? "hue",
+      };
+      LIGHT_MODE_BY_ENTITY.set(entityId, selection);
+    }
+    if (!groups.white.includes(selection.white)) selection.white = groups.white[0] ?? "brightness";
+    if (!groups.rgb.includes(selection.rgb)) selection.rgb = groups.rgb[0] ?? "hue";
+    if (!modes.includes(selection.active)) selection.active = modes[0];
+    const mode = selection.active;
+
+    const locale = getObzorLocale(this._hass.language);
+    const [hue, saturation] = currentLightHsColor(entityId, stateObj.attributes);
+    const attributes = stateObj.attributes;
+    const minKelvin = Number(attributes.min_color_temp_kelvin) || 2000;
+    const maxKelvin = Number(attributes.max_color_temp_kelvin) || 6500;
+    const slider = document.createElement("ha-control-slider") as HTMLElement & {
+      value?: number;
+      min?: number;
+      max?: number;
+      label?: string;
+      unit?: string;
+      mode?: string;
+      disabled?: boolean;
+      showHandle?: boolean;
+      locale?: unknown;
+    };
+    slider.mode = mode === "brightness" ? "start" : "cursor";
+    slider.min = mode === "brightness" ? 1 : mode === "color_temp" ? minKelvin : 0;
+    slider.max =
+      mode === "brightness"
+        ? 100
+        : mode === "color_temp"
+          ? maxKelvin
+          : mode === "hue"
+            ? 360
+            : 100;
+    slider.value =
+      mode === "brightness"
+        ? typeof attributes.brightness === "number"
+          ? Math.max(1, Math.round((attributes.brightness * 100) / 255))
+          : undefined
+        : mode === "color_temp"
+          ? Number(attributes.color_temp_kelvin) ||
+            Math.round((minKelvin + maxKelvin) / 2)
+          : mode === "hue"
+            ? hue
+            : saturation;
+    slider.label = modeLabel(mode, locale);
+    slider.unit =
+      mode === "brightness" || mode === "saturation"
+        ? "%"
+        : mode === "color_temp"
+          ? "K"
+          : "°";
+    slider.disabled = stateObj.state === "unavailable";
+    slider.showHandle = stateObj.state !== "off";
+    slider.locale = this._hass.locale;
+    if (mode === "hue") slider.unit = String.fromCharCode(176);
+
+    if (mode === "brightness") {
+      slider.style.setProperty(
+        "--control-slider-color",
+        "var(--feature-color, var(--tile-color, var(--primary-color)))"
+      );
+      slider.style.setProperty(
+        "--control-slider-background",
+        "color-mix(in srgb, var(--control-slider-color) 20%, var(--card-background-color))"
+      );
+      slider.style.setProperty("--control-slider-background-opacity", "1");
+    }
+    const gradient =
+      mode === "color_temp"
+        ? "linear-gradient(90deg, #ff9a3c, #fff1d6, #c7e8ff)"
+        : mode === "hue"
+          ? "linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)"
+          : mode === "saturation"
+            ? `linear-gradient(90deg, hsl(${hue} 100% 100%), hsl(${hue} 100% 50%))`
+            : undefined;
+    if (gradient) {
+      slider.style.setProperty("--control-slider-background", gradient);
+      slider.style.setProperty("--control-slider-background-opacity", "1");
+    }
+    slider.addEventListener("slider-moved", (event) =>
+      this._sliderMoved(event, mode!, entityId, hue, saturation)
+    );
+    slider.addEventListener("value-changed", (event) =>
+      this._valueChanged(event, mode!, entityId, hue, saturation)
+    );
+
+    const buttonGroups = [
+      ...(groups.white.length > 1 ? ["white" as const] : []),
+      ...(groups.rgb.length > 1 ? ["rgb" as const] : []),
+    ];
+    const buttonMarkup = buttonGroups
+      .map((group) => {
+        const selected = selection![group];
+        const groupModes = groups[group];
+        const next = groupModes.includes(selection!.active)
+          ? nextGroupMode(group, selected, groups)
+          : selected;
+        const groupLabel = group === "white" ? locale.whiteLightMode : locale.rgbLightMode;
+        const label = `${groupLabel}: ${modeLabel(next, locale)}`;
+        return `<button class="mode-button" type="button" data-group="${group}" aria-label="${label}" title="${label}"><ha-icon icon="${modeIcon(selected)}"></ha-icon></button>`;
+      })
+      .join("");
+    root.innerHTML = `<style>:host{display:block;width:100%;pointer-events:auto}.row{display:grid;grid-template-columns:minmax(0,1fr) repeat(${buttonGroups.length},42px);gap:10px;align-items:center;width:100%}.slider{min-width:0}.mode-button{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:var(--feature-border-radius,12px);background:var(--secondary-background-color);color:var(--primary-text-color);cursor:pointer}.mode-button:hover{filter:brightness(.96)}.mode-button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}.mode-button ha-icon{--mdc-icon-size:22px}</style><div class="row"><div class="slider"></div>${buttonMarkup}</div>`;
+    root.querySelector(".slider")?.replaceChildren(slider);
+
+    root.querySelectorAll<HTMLButtonElement>(".mode-button").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const group = button.dataset.group as "white" | "rgb";
+        const next = groups[group].includes(selection!.active)
+          ? nextGroupMode(group, selection![group], groups)
+          : selection![group];
+        selection![group] = next;
+        selection!.active = next;
+        this._render();
+      });
+    });
+  }
+
+  private _valueChanged(
+    event: Event,
+    mode: LightControlMode,
+    entityId: string,
+    hue: number,
+    saturation: number
+  ): void {
+    event.stopPropagation();
+    if (!this._hass) return;
+    const value = Number((event as CustomEvent<{ value: number }>).detail.value);
+    if (!Number.isFinite(value)) return;
+    this._isDragging = false;
+    const serviceData = this._serviceData(mode, entityId, value, hue, saturation);
+    this._clearPendingService();
+    if (JSON.stringify(serviceData) !== this._lastServiceSignature) {
+      this._sendService(serviceData);
+    }
+  }
+
+  private _sliderMoved(
+    event: Event,
+    mode: LightControlMode,
+    entityId: string,
+    hue: number,
+    saturation: number
+  ): void {
+    event.stopPropagation();
+    const value = (event as CustomEvent<{ value?: number }>).detail.value;
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      this._isDragging = false;
+      return;
+    }
+    this._isDragging = true;
+    if (mode === "hue") rememberLightHue(entityId, value);
+    this._queueService(this._serviceData(mode, entityId, value, hue, saturation));
+  }
+
+  private _serviceData(
+    mode: LightControlMode,
+    entityId: string,
+    value: number,
+    hue: number,
+    saturation: number
+  ): Record<string, unknown> {
+    const serviceData: Record<string, unknown> = { entity_id: entityId };
+    if (mode === "brightness") serviceData.brightness_pct = value;
+    else if (mode === "color_temp") serviceData.color_temp_kelvin = value;
+    else serviceData.hs_color = mode === "hue" ? [value, saturation] : [hue, value];
+    return serviceData;
+  }
+
+  private _queueService(serviceData: Record<string, unknown>): void {
+    if (!this._hass) return;
+    const elapsed = Date.now() - this._lastServiceAt;
+    if (elapsed >= LIGHT_SERVICE_INTERVAL_MS) {
+      this._clearPendingService();
+      this._sendService(serviceData);
+      return;
+    }
+    this._pendingServiceData = serviceData;
+    if (this._pendingServiceTimer === undefined) {
+      this._pendingServiceTimer = window.setTimeout(() => {
+        const latest = this._pendingServiceData;
+        this._clearPendingService();
+        if (latest) this._sendService(latest);
+      }, LIGHT_SERVICE_INTERVAL_MS - elapsed);
+    }
+  }
+
+  private _sendService(serviceData: Record<string, unknown>): void {
+    if (!this._hass) return;
+    this._lastServiceAt = Date.now();
+    this._lastServiceSignature = JSON.stringify(serviceData);
+    void this._hass.callService("light", "turn_on", serviceData).catch((error) => {
+      console.error("Unable to control favorite light", error);
+    });
+  }
+
+  private _clearPendingService(): void {
+    if (this._pendingServiceTimer !== undefined) {
+      window.clearTimeout(this._pendingServiceTimer);
+      this._pendingServiceTimer = undefined;
+    }
+    this._pendingServiceData = undefined;
+  }
+}
+
+if (!customElements.get("obzor-plus-light-mode-feature")) {
+  customElements.define("obzor-plus-light-mode-feature", ObzorPlusLightModeFeature);
+}
