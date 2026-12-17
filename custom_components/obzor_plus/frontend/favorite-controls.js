@@ -1,6 +1,6 @@
-import { currentLightHsColor, getLightModeGroups, lightControlPreviewAccent, lightControlTargetMatchesState, nextLightControlMode, rememberLightHue, } from "./favorite-controls-data.js?v=b10a1fb6f611f6f0";
-import { serializeLightServiceCall } from "./light-service-queue.js?v=b10a1fb6f611f6f0";
-import { getObzorLocale } from "./localization.js?v=b10a1fb6f611f6f0";
+import { currentLightHsColor, getLightModeGroups, lightControlPreviewAccent, lightControlTargetMatchesState, nextLightControlMode, rememberLightHue, } from "./favorite-controls-data.js?v=2c1361bdbb3bf518";
+import { serializeLightServiceCall } from "./light-service-queue.js?v=2c1361bdbb3bf518";
+import { getObzorLocale } from "./localization.js?v=2c1361bdbb3bf518";
 const LIGHT_MODE_BY_ENTITY = new Map();
 function modeLabel(mode, locale) {
     switch (mode) {

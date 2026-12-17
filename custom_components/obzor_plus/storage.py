@@ -49,11 +49,11 @@ class FavoritesStore:
 
     @property
     def entity_ids(self) -> list[str]:
-        """Return favorites for entities without a device registry entry."""
+        """Return explicitly favorited entity IDs."""
         return sorted(self._entity_ids)
 
     async def async_toggle(self, *, device_id: str | None = None, entity_id: str | None = None) -> None:
-        """Toggle a device or standalone entity favorite and persist it."""
+        """Toggle a device or entity favorite and persist it."""
         favorites = self._device_ids if device_id else self._entity_ids
         favorite_id = device_id or entity_id
         if favorite_id is None:
@@ -62,6 +62,24 @@ class FavoritesStore:
             favorites.remove(favorite_id)
         else:
             favorites.add(favorite_id)
+        await self._store.async_save(
+            {"device_ids": self.device_ids, "entity_ids": self.entity_ids}
+        )
+
+    async def async_set_entity_favorite(
+        self,
+        entity_id: str,
+        *,
+        device_id: str | None,
+        favorite: bool,
+    ) -> None:
+        """Set one entity favorite and replace any legacy whole-device favorite."""
+        if device_id:
+            self._device_ids.discard(device_id)
+        if favorite:
+            self._entity_ids.add(entity_id)
+        else:
+            self._entity_ids.discard(entity_id)
         await self._store.async_save(
             {"device_ids": self.device_ids, "entity_ids": self.entity_ids}
         )

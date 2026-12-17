@@ -38,12 +38,19 @@ const hass = {
   },
 };
 
-test("lists entities belonging to favorited devices in the selected area", () => {
+test("keeps legacy whole-device favorites expanded in the selected area", () => {
   assert.deepEqual(favoriteEntityIds(hass, "living", ["device-a"]), [
     "light.one",
     "sensor.one_battery",
     "light.hidden",
   ]);
+});
+
+test("lists only the explicitly favorited entity from a multi-entity device", () => {
+  assert.deepEqual(
+    favoriteEntityIds(hass, "living", [], ["light.one"]),
+    ["light.one"]
+  );
 });
 
 test("keeps dashboard-hidden favorites visible in Main", () => {
@@ -439,6 +446,22 @@ test("Main favorites section opens a localized room device manager", async () =>
   assert.match(source, /entityId\.startsWith\("switch\."\) \|\| entityId\.startsWith\("vacuum\."\)/);
   assert.match(source, /\["automations", locale\.automations\]/);
   assert.doesNotMatch(source, /menu-trigger|truncateLabelToWidth/);
+});
+
+test("favorite manager updates only the selected entity", async () => {
+  const source = await readFile(
+    new URL("../src/favorites.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /this\._toggleFavorite\(entityId, !isFavorite\)/);
+  assert.match(
+    source,
+    /type: "obzor_plus\/toggle_favorite",\s*entity_id: entityId,\s*favorite,/
+  );
+  assert.doesNotMatch(
+    source,
+    /const deviceId = this\._hass\.entities\?\.\[entityId\]\?\.device_id/
+  );
 });
 
 test("hidden Main keeps a settings-only link that opens the area settings dialog", async () => {

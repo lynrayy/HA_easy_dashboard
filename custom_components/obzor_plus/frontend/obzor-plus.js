@@ -1,15 +1,15 @@
-import { createAreaViews } from "./areas.js?v=b10a1fb6f611f6f0";
-import "./favorite-cards.js?v=b10a1fb6f611f6f0";
-import "./other-section-card.js?v=b10a1fb6f611f6f0";
-import "./favorites.js?v=b10a1fb6f611f6f0";
-import "./settings-card.js?v=b10a1fb6f611f6f0";
-import "./settings-editor.js?v=b10a1fb6f611f6f0";
-import "./entity-type-picker.js?v=b10a1fb6f611f6f0";
-import "./unassigned-section-card.js?v=b10a1fb6f611f6f0";
-import { groupEntitiesByArea, groupOtherEntitiesByDomain, shouldRegenerateForRegistryChanges, } from "./device-sections.js?v=b10a1fb6f611f6f0";
-import { getObzorLocale } from "./localization.js?v=b10a1fb6f611f6f0";
-import { normalizeAreaSettings, normalizeGlobalSettings, refreshDashboard, resolveAreaSettings, } from "./settings.js?v=b10a1fb6f611f6f0";
-import { createAreaSettingsAccessSection, createMainSection, createTileCard, createEntitySection, createAutomationsSection, } from "./sections.js?v=b10a1fb6f611f6f0";
+import { createAreaViews } from "./areas.js?v=2c1361bdbb3bf518";
+import "./favorite-cards.js?v=2c1361bdbb3bf518";
+import "./other-section-card.js?v=2c1361bdbb3bf518";
+import "./favorites.js?v=2c1361bdbb3bf518";
+import "./settings-card.js?v=2c1361bdbb3bf518";
+import "./settings-editor.js?v=2c1361bdbb3bf518";
+import "./entity-type-picker.js?v=2c1361bdbb3bf518";
+import "./unassigned-section-card.js?v=2c1361bdbb3bf518";
+import { groupEntitiesByArea, groupOtherEntitiesByDomain, shouldRegenerateForRegistryChanges, } from "./device-sections.js?v=2c1361bdbb3bf518";
+import { getObzorLocale } from "./localization.js?v=2c1361bdbb3bf518";
+import { normalizeAreaSettings, normalizeGlobalSettings, refreshDashboard, resolveAreaSettings, } from "./settings.js?v=2c1361bdbb3bf518";
+import { createAreaSettingsAccessSection, createMainSection, createTileCard, createEntitySection, createAutomationsSection, } from "./sections.js?v=2c1361bdbb3bf518";
 const obzorWindow = window;
 function localeKey(language) {
     return language.slice(0, 2);

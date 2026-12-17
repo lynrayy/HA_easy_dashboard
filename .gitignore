@@ -1,6 +1,9 @@
 dev/test_credentials.txt
 dev/configuration/.storage/
+dev/configuration/.cache/
+dev/configuration/custom_components/
 dev/configuration/.ha_run.lock
+dev/configuration/.HA_VERSION
 dev/configuration/home-assistant.log*
 custom_components/**/__pycache__/
 *.py[cod]

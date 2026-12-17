@@ -510,7 +510,7 @@ class ObzorPlusMainSection extends HTMLElement {
         favoriteGrid.append(this._createFavoriteCard(helpers, hass, entityId));
         favoriteList.append(
           this._createManageRow(helpers, hass, entityId, locale.removeFavorite, "mdi:minus", () =>
-            this._toggleFavorite(entityId)
+            this._toggleFavorite(entityId, false)
           )
         );
       }
@@ -538,7 +538,7 @@ class ObzorPlusMainSection extends HTMLElement {
       rows.className = "entity-list";
       for (const entityId of grouped[key]) {
         const isFavorite = favorites.some((favoriteId) =>
-          this._sameFavorite(hass, favoriteId, entityId)
+          this._sameFavorite(favoriteId, entityId)
         );
         rows.append(
           this._createManageRow(
@@ -547,7 +547,7 @@ class ObzorPlusMainSection extends HTMLElement {
             entityId,
             isFavorite ? locale.removeFavorite : locale.addFavorite,
             isFavorite ? "mdi:minus" : "mdi:plus",
-            () => this._toggleFavorite(entityId)
+            () => this._toggleFavorite(entityId, !isFavorite)
           )
         );
       }
@@ -610,22 +610,22 @@ class ObzorPlusMainSection extends HTMLElement {
   }
 
   private _sameFavorite(
-    hass: FavoriteEntityHass,
     favoriteEntityId: string,
     candidateEntityId: string
   ): boolean {
-    if (favoriteEntityId === candidateEntityId) return true;
-    const favoriteDeviceId = hass.entities?.[favoriteEntityId]?.device_id;
-    return !!favoriteDeviceId && favoriteDeviceId === hass.entities?.[candidateEntityId]?.device_id;
+    return favoriteEntityId === candidateEntityId;
   }
 
-  private async _toggleFavorite(entityId: string): Promise<void> {
+  private async _toggleFavorite(
+    entityId: string,
+    favorite: boolean
+  ): Promise<void> {
     if (!this._hass) return;
-    const deviceId = this._hass.entities?.[entityId]?.device_id;
     try {
       const result = await this._hass.callWS<FavoritesMessage>({
         type: "obzor_plus/toggle_favorite",
-        ...(deviceId ? { device_id: deviceId } : { entity_id: entityId }),
+        entity_id: entityId,
+        favorite,
       });
       this._deviceIds = result.device_ids;
       this._entityIds = result.entity_ids;

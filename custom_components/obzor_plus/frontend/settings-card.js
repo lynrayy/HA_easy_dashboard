@@ -1,5 +1,5 @@
-import { getObzorLocale } from "./localization.js?v=b10a1fb6f611f6f0";
-import { defaultGlobalSettings, normalizeGlobalSettings, } from "./settings.js?v=b10a1fb6f611f6f0";
+import { getObzorLocale } from "./localization.js?v=2c1361bdbb3bf518";
+import { defaultGlobalSettings, normalizeGlobalSettings, } from "./settings.js?v=2c1361bdbb3bf518";
 class ObzorPlusSettingsCard extends HTMLElement {
     _config;
     _hass;

@@ -78,14 +78,24 @@ async def websocket_toggle_favorite(
         return
     if entity_id:
         entity_entry = er.async_get(hass).async_get(entity_id)
-        if not entity_entry or entity_entry.device_id:
+        if not entity_entry:
             connection.send_error(
-                msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown standalone entity"
+                msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown entity"
             )
             return
-    await hass.data["obzor_plus"]["favorites"].async_toggle(
-        device_id=device_id, entity_id=entity_id
-    )
+        favorites = hass.data["obzor_plus"]["favorites"]
+        if "favorite" in msg:
+            await favorites.async_set_entity_favorite(
+                entity_id,
+                device_id=entity_entry.device_id,
+                favorite=msg["favorite"],
+            )
+        else:
+            await favorites.async_toggle(entity_id=entity_id)
+    else:
+        await hass.data["obzor_plus"]["favorites"].async_toggle(
+            device_id=device_id
+        )
     async_dispatcher_send(hass, SIGNAL_FAVORITES_UPDATED)
     connection.send_result(
         msg["id"],
@@ -168,6 +178,7 @@ def async_setup(hass: HomeAssistant) -> None:
                 vol.Required("type"): "obzor_plus/toggle_favorite",
                 vol.Optional("device_id"): str,
                 vol.Optional("entity_id"): str,
+                vol.Optional("favorite"): bool,
             }
         ),
     )

@@ -1,10 +1,10 @@
-import { favoriteEntityIds } from "./favorites-data.js?v=b10a1fb6f611f6f0";
-import { groupEntitiesByArea, } from "./device-sections.js?v=b10a1fb6f611f6f0";
-import { getObzorLocale } from "./localization.js?v=b10a1fb6f611f6f0";
-import { createFavoriteCardConfig } from "./sections.js?v=b10a1fb6f611f6f0";
-import "./favorite-cards.js?v=b10a1fb6f611f6f0";
-import "./favorite-controls.js?v=b10a1fb6f611f6f0";
-import { normalizeAreaSettings, saveAreaSettings, } from "./settings.js?v=b10a1fb6f611f6f0";
+import { favoriteEntityIds } from "./favorites-data.js?v=2c1361bdbb3bf518";
+import { groupEntitiesByArea, } from "./device-sections.js?v=2c1361bdbb3bf518";
+import { getObzorLocale } from "./localization.js?v=2c1361bdbb3bf518";
+import { createFavoriteCardConfig } from "./sections.js?v=2c1361bdbb3bf518";
+import "./favorite-cards.js?v=2c1361bdbb3bf518";
+import "./favorite-controls.js?v=2c1361bdbb3bf518";
+import { normalizeAreaSettings, saveAreaSettings, } from "./settings.js?v=2c1361bdbb3bf518";
 const GRID_OPTIONS = { columns: 6, rows: 1, min_columns: 6, min_rows: 1 };
 class ObzorPlusMainSection extends HTMLElement {
     _config;
@@ -392,7 +392,7 @@ class ObzorPlusMainSection extends HTMLElement {
         else {
             for (const entityId of favorites) {
                 favoriteGrid.append(this._createFavoriteCard(helpers, hass, entityId));
-                favoriteList.append(this._createManageRow(helpers, hass, entityId, locale.removeFavorite, "mdi:minus", () => this._toggleFavorite(entityId)));
+                favoriteList.append(this._createManageRow(helpers, hass, entityId, locale.removeFavorite, "mdi:minus", () => this._toggleFavorite(entityId, false)));
             }
         }
         const grouped = groupEntitiesByArea(hass, config.areaId, config.automationAreas);
@@ -412,8 +412,8 @@ class ObzorPlusMainSection extends HTMLElement {
             const rows = document.createElement("div");
             rows.className = "entity-list";
             for (const entityId of grouped[key]) {
-                const isFavorite = favorites.some((favoriteId) => this._sameFavorite(hass, favoriteId, entityId));
-                rows.append(this._createManageRow(helpers, hass, entityId, isFavorite ? locale.removeFavorite : locale.addFavorite, isFavorite ? "mdi:minus" : "mdi:plus", () => this._toggleFavorite(entityId)));
+                const isFavorite = favorites.some((favoriteId) => this._sameFavorite(favoriteId, entityId));
+                rows.append(this._createManageRow(helpers, hass, entityId, isFavorite ? locale.removeFavorite : locale.addFavorite, isFavorite ? "mdi:minus" : "mdi:plus", () => this._toggleFavorite(entityId, !isFavorite)));
             }
             category.append(categoryHeading, rows);
             deviceGroups.append(category);
@@ -456,20 +456,17 @@ class ObzorPlusMainSection extends HTMLElement {
         row.append(button);
         return row;
     }
-    _sameFavorite(hass, favoriteEntityId, candidateEntityId) {
-        if (favoriteEntityId === candidateEntityId)
-            return true;
-        const favoriteDeviceId = hass.entities?.[favoriteEntityId]?.device_id;
-        return !!favoriteDeviceId && favoriteDeviceId === hass.entities?.[candidateEntityId]?.device_id;
+    _sameFavorite(favoriteEntityId, candidateEntityId) {
+        return favoriteEntityId === candidateEntityId;
     }
-    async _toggleFavorite(entityId) {
+    async _toggleFavorite(entityId, favorite) {
         if (!this._hass)
             return;
-        const deviceId = this._hass.entities?.[entityId]?.device_id;
         try {
             const result = await this._hass.callWS({
                 type: "obzor_plus/toggle_favorite",
-                ...(deviceId ? { device_id: deviceId } : { entity_id: entityId }),
+                entity_id: entityId,
+                favorite,
             });
             this._deviceIds = result.device_ids;
             this._entityIds = result.entity_ids;
