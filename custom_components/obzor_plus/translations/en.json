@@ -1,3 +1,11 @@
 {
-  "title": "Obzor+"
+  "title": "Obzor+",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Obzor+",
+        "description": "Add the Obzor+ integration to Home Assistant."
+      }
+    }
+  }
 }

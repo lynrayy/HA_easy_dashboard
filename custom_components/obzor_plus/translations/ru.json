@@ -1,3 +1,11 @@
 {
-  "title": "Обзор+"
+  "title": "Обзор+",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Настроить Обзор+",
+        "description": "Добавить интеграцию «Обзор+» в Home Assistant."
+      }
+    }
+  }
 }

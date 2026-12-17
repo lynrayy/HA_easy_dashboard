@@ -9,6 +9,7 @@ from homeassistant.components.lovelace.const import (
     LOVELACE_DATA,
     MODE_STORAGE,
 )
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
 
@@ -31,28 +32,51 @@ async def websocket_get_automation_areas(
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the Obzor+ integration."""
-    favorites = FavoritesStore(hass)
-    await favorites.async_load()
-    settings = SettingsStore(hass)
-    await settings.async_load()
-    hass.data.setdefault(DOMAIN, {})["favorites"] = favorites
-    hass.data.setdefault(DOMAIN, {})["settings"] = settings
-    async_setup_websocket(hass)
+    """Import the legacy YAML configuration as a config entry."""
+    if DOMAIN not in config or hass.config_entries.async_entries(DOMAIN):
+        return True
 
-    ha_websocket_api.async_register_command(
-        hass,
-        "obzor_plus/automation_areas",
-        websocket_get_automation_areas,
-        ha_websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
-            {"type": "obzor_plus/automation_areas"}
+    hass.async_create_task(
+        hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_IMPORT},
+            data={},
         ),
+        "import_obzor_plus",
     )
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up Obzor+ from a config entry."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if "favorites" not in domain_data:
+        favorites = FavoritesStore(hass)
+        await favorites.async_load()
+        domain_data["favorites"] = favorites
+    if "settings" not in domain_data:
+        settings = SettingsStore(hass)
+        await settings.async_load()
+        domain_data["settings"] = settings
+
+    if not domain_data.get("websocket_commands_registered"):
+        async_setup_websocket(hass)
+        ha_websocket_api.async_register_command(
+            hass,
+            "obzor_plus/automation_areas",
+            websocket_get_automation_areas,
+            ha_websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
+                {"type": "obzor_plus/automation_areas"}
+            ),
+        )
+        domain_data["websocket_commands_registered"] = True
 
     frontend_dir = Path(__file__).parent / "frontend"
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig("/obzor_plus", str(frontend_dir), False)]
-    )
+    if not domain_data.get("static_path_registered"):
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig("/obzor_plus", str(frontend_dir), False)]
+        )
+        domain_data["static_path_registered"] = True
 
     lovelace_data = hass.data.get(LOVELACE_DATA)
     if lovelace_data is not None and lovelace_data.resource_mode == MODE_STORAGE:
@@ -84,5 +108,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 await resources.async_update_item(
                     resource_id, {"url": frontend_module_url}
                 )
+
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Remove Obzor+'s Lovelace module resource when unloaded."""
+    lovelace_data = hass.data.get(LOVELACE_DATA)
+    if lovelace_data is None or lovelace_data.resource_mode != MODE_STORAGE:
+        return True
+
+    resources = lovelace_data.resources
+    await resources.async_get_info()
+    resource_ids = [
+        resource_id
+        for resource_id, resource in resources.data.items()
+        if resource.get("url", "").split("?", 1)[0] == FRONTEND_MODULE_URL
+    ]
+    for resource_id in resource_ids:
+        await resources.async_delete_item(resource_id)
 
     return True
