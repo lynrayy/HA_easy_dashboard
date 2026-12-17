@@ -42,27 +42,50 @@ export function createTileCard(
   };
 }
 
-export function createFavoriteCardConfig(entityId: string): Record<string, unknown> {
+export function createFavoriteCardConfig(
+  entityId: string,
+  minimize = false
+): Record<string, unknown> {
+  if (minimize) {
+    const card: ObzorTileCard = {
+      type: "tile",
+      entity: entityId,
+      grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+    };
+    return card;
+  }
   if (entityId.startsWith("light.")) {
     return {
       type: "custom:obzor-plus-light-card",
       entity: entityId,
-      grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+      grid_options: { columns: 6, rows: "auto", min_columns: 6 },
     };
   }
   if (entityId.startsWith("switch.")) {
     return {
       type: "custom:obzor-plus-outlet-card",
       entity: entityId,
-      grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+      grid_options: { columns: 6, rows: "auto", min_columns: 6 },
     };
   }
+  const domain = entityId.split(".", 1)[0];
   const card: ObzorTileCard = {
     type: "tile",
     entity: entityId,
-    grid_options: { columns: 7, rows: "auto" },
+    grid_options: { columns: 6, rows: "auto", min_columns: 6 },
   };
+  const featureByDomain: Record<string, string> = {
+    cover: "cover-open-close",
+    climate: "target-temperature",
+    water_heater: "target-temperature",
+    fan: "fan-speed",
+    alarm_control_panel: "alarm-modes",
+    lock: "lock-commands",
+  };
+  const feature = featureByDomain[domain];
+  if (feature) card.features = [{ type: feature }];
   if (entityId.startsWith("vacuum.")) {
+    card.grid_options = { columns: 7, rows: "auto" };
     card.features = [
       { type: "vacuum-commands", commands: ["start_pause", "stop", "return_home"] },
     ];
@@ -91,6 +114,28 @@ export function createMainSection(cards: ObzorCard[]): Record<string, unknown> {
       opacity: 25,
     },
     cards,
+  };
+}
+
+export function createAreaSettingsAccessSection(
+  areaId: string,
+  locale: string,
+  areaSettings: unknown
+): Record<string, unknown> {
+  return {
+    type: "grid",
+    cards: [
+      {
+        type: "custom:obzor-plus-main-section",
+        areaId,
+        locale,
+        title: "",
+        emptyText: "",
+        settingsOnly: true,
+        areaSettings,
+        grid_options: { columns: "full", rows: "auto" },
+      },
+    ],
   };
 }
 

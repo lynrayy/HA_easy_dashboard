@@ -8,10 +8,14 @@ import {
   currentLightHsColor,
   getLightModeGroups,
   getSupportedLightModes,
+  lightControlPreviewAccent,
+  lightControlTargetMatchesState,
   lightAccentColor,
+  nextLightControlMode,
   outletDetailsText,
   rememberLightHue,
 } from "../dist-tests/favorite-controls-data.js";
+import { serializeLightServiceCall } from "../dist-tests/light-service-queue.js";
 
 const hass = {
   states: {
@@ -25,7 +29,7 @@ const hass = {
     "light.one": { entity_id: "light.one", device_id: "device-a", area_id: "living" },
     "sensor.one_battery": { entity_id: "sensor.one_battery", device_id: "device-a" },
     "switch.other": { entity_id: "switch.other", device_id: "device-b", area_id: "living" },
-    "light.hidden": { entity_id: "light.hidden", device_id: "device-a", area_id: "living", hidden_by: "user" },
+    "light.hidden": { entity_id: "light.hidden", device_id: "device-a", area_id: "living", hidden: true },
     "light.standalone": { entity_id: "light.standalone", platform: "template", area_id: "living" },
   },
   devices: {
@@ -38,6 +42,13 @@ test("lists entities belonging to favorited devices in the selected area", () =>
   assert.deepEqual(favoriteEntityIds(hass, "living", ["device-a"]), [
     "light.one",
     "sensor.one_battery",
+    "light.hidden",
+  ]);
+});
+
+test("keeps dashboard-hidden favorites visible in Main", () => {
+  assert.deepEqual(favoriteEntityIds(hass, "living", [], ["light.hidden"]), [
+    "light.hidden",
   ]);
 });
 
@@ -49,6 +60,40 @@ test("supports favorite template entities without a device registry ID", () => {
   assert.deepEqual(favoriteEntityIds(hass, "living", [], ["light.standalone"]), [
     "light.standalone",
   ]);
+});
+
+test("supports explicitly favorited standalone entities from other domains", () => {
+  const standaloneHass = {
+    states: {
+      "water_heater.demo_water_heater": {
+        entity_id: "water_heater.demo_water_heater",
+        state: "eco",
+        attributes: {},
+      },
+    },
+    entities: {
+      "water_heater.demo_water_heater": {
+        entity_id: "water_heater.demo_water_heater",
+        area_id: "living",
+        platform: "demo",
+      },
+    },
+  };
+
+  assert.deepEqual(favoriteEntityIds(standaloneHass, "living", []), []);
+  assert.deepEqual(
+    favoriteEntityIds(standaloneHass, "living", [], [
+      "water_heater.demo_water_heater",
+    ]),
+    ["water_heater.demo_water_heater"]
+  );
+});
+
+test("global device-type filters also exclude matching favorites", () => {
+  assert.deepEqual(
+    favoriteEntityIds(hass, "living", ["device-a"], [], ["sensor"]),
+    ["light.one", "light.hidden"]
+  );
 });
 
 test("lists the controls supported by a light color mode", () => {
@@ -72,6 +117,13 @@ test("lists the controls supported by a light color mode", () => {
 
 test("groups white and RGB light modes under separate controls", () => {
   assert.deepEqual(
+    getLightModeGroups({ supported_color_modes: ["color_temp", "hs"] }),
+    {
+      white: ["brightness", "color_temp"],
+      rgb: ["hue", "saturation"],
+    }
+  );
+  assert.deepEqual(
     getLightModeGroups({ supported_color_modes: ["color_temp", "rgbww"] }),
     {
       white: ["brightness", "color_temp"],
@@ -92,6 +144,14 @@ test("groups white and RGB light modes under separate controls", () => {
       rgb: ["hue", "saturation"],
     }
   );
+});
+
+test("cycles the white control to color temperature even after using RGB controls", () => {
+  const groups = getLightModeGroups({
+    supported_color_modes: ["color_temp", "hs"],
+  });
+  assert.equal(nextLightControlMode("white", "brightness", groups), "color_temp");
+  assert.equal(nextLightControlMode("white", "color_temp", groups), "brightness");
 });
 
 test("uses the current light color and color temperature as its accent", () => {
@@ -146,6 +206,63 @@ test("uses the current light color and color temperature as its accent", () => {
   assert.equal(lightAccentColor(accentHass, "light.cool"), "#a8d0e7");
 });
 
+test("previews light accent and confirms optimistic slider targets", () => {
+  const temperatureAttributes = {
+    min_color_temp_kelvin: 2000,
+    max_color_temp_kelvin: 6500,
+  };
+  assert.equal(
+    lightControlPreviewAccent(
+      { mode: "color_temp", value: 2000, hue: 0, saturation: 100 },
+      temperatureAttributes
+    ),
+    "#ff9a3c"
+  );
+  assert.equal(
+    lightControlPreviewAccent(
+      { mode: "hue", value: 120, hue: 120, saturation: 100 },
+      {}
+    ),
+    "#00ff00"
+  );
+  assert.equal(
+    lightControlTargetMatchesState("light.temp", {
+      mode: "color_temp",
+      value: 3000,
+      hue: 0,
+      saturation: 100,
+    }, { color_temp_kelvin: 3020 }),
+    true
+  );
+  assert.equal(
+    lightControlTargetMatchesState("light.temp", {
+      mode: "color_temp",
+      value: 3000,
+      hue: 0,
+      saturation: 100,
+    }, { color_temp_kelvin: 4000 }),
+    false
+  );
+  assert.equal(
+    lightControlTargetMatchesState("light.hs", {
+      mode: "hue",
+      value: 120,
+      hue: 120,
+      saturation: 80,
+    }, { hs_color: [122, 82] }),
+    true
+  );
+  assert.equal(
+    lightControlTargetMatchesState("light.brightness", {
+      mode: "brightness",
+      value: 75,
+      hue: 0,
+      saturation: 100,
+    }, { brightness: 191 }),
+    true
+  );
+});
+
 test("uses white as the accent when an RGB light has zero saturation", () => {
   const zeroSaturationHass = {
     states: {
@@ -181,15 +298,57 @@ test("renders a filled brightness control and a white-to-color saturation track"
     new URL("../src/favorite-controls.ts", import.meta.url),
     "utf8"
   );
+  assert.match(source, /groups\.white\.length > 0/);
+  assert.match(source, /groups\.rgb\.length > 0/);
+  assert.match(source, /nextLightControlMode\(group, selection!\[group\], groups\)/);
+  assert.match(source, /modeIcon\(next\)/);
   assert.match(source, /mode === "brightness" \? "start" : "cursor"/);
   assert.match(source, /--control-slider-color[\s\S]*var\(--feature-color, var\(--tile-color/);
   assert.match(source, /color-mix\(in srgb, var\(--control-slider-color\)/);
   assert.doesNotMatch(source, /--control-slider-color", "#[0-9a-f]{6}"/i);
   assert.match(source, /hsl\(\$\{hue\} 100% 100%\), hsl\(\$\{hue\} 100% 50%\)/);
   assert.match(source, /addEventListener\("slider-moved"/);
-  assert.match(source, /LIGHT_SERVICE_INTERVAL_MS = 500/);
-  assert.match(source, /private _queueService\(/);
+  const sliderMovedStart = source.indexOf("private _sliderMoved(");
+  const serviceDataStart = source.indexOf("private _serviceData(", sliderMovedStart);
+  const sliderMovedHandler = source.slice(sliderMovedStart, serviceDataStart);
+  assert.match(sliderMovedHandler, /this\._setOptimisticTarget/);
+  assert.doesNotMatch(sliderMovedHandler, /this\._sendService|callService/);
+  assert.match(source, /lightControlTargetMatchesState/);
+  assert.match(source, /light-control-accent-preview/);
   assert.match(source, /private _isDragging = false/);
+  assert.match(source, /this\._isDragging \|\| this\._pendingServiceCount > 0/);
+  assert.match(source, /this\._pendingServiceCount === 0 && !this\._isDragging/);
+});
+
+test("sends a released light slider value after earlier drag updates", async () => {
+  const calls = [];
+  let finishDragUpdate;
+  const dragUpdate = serializeLightServiceCall(
+    Promise.resolve(),
+    () =>
+      new Promise((resolve) => {
+        calls.push("drag");
+        finishDragUpdate = resolve;
+      }),
+    (error) => {
+      throw error;
+    }
+  );
+  const releaseUpdate = serializeLightServiceCall(
+    dragUpdate,
+    async () => {
+      calls.push("release");
+    },
+    (error) => {
+      throw error;
+    }
+  );
+
+  await Promise.resolve();
+  assert.deepEqual(calls, ["drag"]);
+  finishDragUpdate();
+  await releaseUpdate;
+  assert.deepEqual(calls, ["drag", "release"]);
 });
 
 test("renders outlet readings above a full-width power control", async () => {
@@ -274,10 +433,98 @@ test("Main favorites section opens a localized room device manager", async () =>
   assert.match(source, /class="device-groups"/);
   assert.match(source, /groupEntitiesByArea\(/);
   assert.match(source, /grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);
-  assert.match(source, /favorite-card--narrow\{grid-column:span 2\}/);
+  assert.match(source, /\.favorite-card\{grid-column:span 2;min-width:0\}/);
   assert.match(source, /favorite-card--narrow\{grid-column:span 4\}/);
   assert.match(source, /favorite-card--narrow\{grid-column:span 8\}/);
   assert.match(source, /entityId\.startsWith\("switch\."\) \|\| entityId\.startsWith\("vacuum\."\)/);
   assert.match(source, /\["automations", locale\.automations\]/);
   assert.doesNotMatch(source, /menu-trigger|truncateLabelToWidth/);
+});
+
+test("hidden Main keeps a settings-only link that opens the area settings dialog", async () => {
+  const source = await readFile(new URL("../src/favorites.ts", import.meta.url), "utf8");
+  assert.match(source, /settingsOnly\?: boolean/);
+  assert.match(source, /class="settings-only-link"/);
+  assert.match(source, /\.settings-button, \.settings-only-link/);
+  assert.match(source, /areaSettingsDialog\.open = true/);
+});
+
+test("area settings use Home Assistant form controls and the device type picker", async () => {
+  const source = await readFile(new URL("../src/favorites.ts", import.meta.url), "utf8");
+  assert.match(source, /<ha-form id="apply-individual-form"><\/ha-form>/);
+  assert.match(source, /<ha-form id="area-settings-form"><\/ha-form>/);
+  assert.match(source, /\.area-settings-content\{display:flex;flex-direction:column;gap:8px\}/);
+  assert.match(source, /name: "apply_individual", selector: \{ boolean: \{\} \}/);
+  const optionsSchemaStart = source.indexOf("const areaFormSchema:");
+  const optionsSchemaEnd = source.indexOf(
+    "const areaForm = root.querySelector",
+    optionsSchemaStart
+  );
+  assert.notEqual(optionsSchemaStart, -1);
+  assert.notEqual(optionsSchemaEnd, -1);
+  assert.doesNotMatch(
+    source.slice(optionsSchemaStart, optionsSchemaEnd),
+    /name: "apply_individual"/
+  );
+  assert.match(
+    source.slice(optionsSchemaStart, optionsSchemaEnd),
+    /name: "area_options",[\s\S]*?type: "grid"[\s\S]*?column_min_width: "100%"/
+  );
+  assert.match(source, /name: "hide_empty_sections", type: "boolean"/);
+  assert.match(source, /name: "main_minimize_cards", type: "boolean"/);
+  assert.match(source, /selector: \{ text: \{\} \}/);
+  assert.match(source, /column_min_width: "100%"/);
+  assert.match(source, /#area-settings-form\{--ha-space-6:var\(--ha-space-2,8px\)\}/);
+  assert.match(source, /<obzor-plus-entity-type-picker class="area-type-picker"><\/obzor-plus-entity-type-picker>/);
+  assert.doesNotMatch(source, /id="area-hide-types" type="text"/);
+});
+
+test("disables individual options until their apply switch is enabled", async () => {
+  const source = await readFile(new URL("../src/favorites.ts", import.meta.url), "utf8");
+  const pickerSource = await readFile(
+    new URL("../src/entity-type-picker.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /areaForm\.disabled = !areaSettings\.apply_individual/);
+  assert.match(source, /areaTypePicker\.disabled = !areaSettings\.apply_individual/);
+  assert.match(source, /updateAreaOptionsDisabled\(value\.apply_individual === true\)/);
+  assert.match(pickerSource, /set disabled\(disabled: boolean\)/);
+  assert.match(pickerSource, /if \(this\._disabled\) chip\.setAttribute\("disabled", ""\)/);
+  assert.match(pickerSource, /private _setValue\(value: string\[\]\): void \{\s*if \(this\._disabled\) return;/);
+});
+
+test("saves individual area settings only after the dialog closes", async () => {
+  const source = await readFile(new URL("../src/favorites.ts", import.meta.url), "utf8");
+  const changeHandlerStart = source.indexOf(
+    'areaForm?.addEventListener("value-changed"'
+  );
+  const changeHandlerEnd = source.indexOf(
+    'areaTypePicker?.addEventListener("value-changed"',
+    changeHandlerStart
+  );
+  const changeHandler = source.slice(changeHandlerStart, changeHandlerEnd);
+
+  assert.notEqual(changeHandlerStart, -1);
+  assert.notEqual(changeHandlerEnd, -1);
+  assert.match(changeHandler, /draftFormData =/);
+  assert.match(changeHandler, /areaSettingsDirty = true/);
+  assert.doesNotMatch(changeHandler, /saveAreaSettingsForm/);
+  assert.match(
+    source,
+    /areaSettingsDialog\?\.addEventListener\("closed", \(\) => \{\s*if \(areaSettingsDialog\.open\) areaSettingsDialog\.open = false;[\s\S]*?saveAreaSettingsForm\(draftFormData\)/
+  );
+  assert.match(
+    source,
+    /areaTypePicker\?\.addEventListener\("value-changed", \(\) => \{\s*areaSettingsDirty = true;/
+  );
+});
+
+test("uses the native Home Assistant dialog header for area settings", async () => {
+  const source = await readFile(new URL("../src/favorites.ts", import.meta.url), "utf8");
+  assert.match(
+    source,
+    /<ha-dialog\s+class="area-settings"\s+header-title="\$\{locale\.individualSettings\}"/
+  );
+  assert.doesNotMatch(source, /<dialog class="area-settings"/);
+  assert.doesNotMatch(source, /close-area-settings/);
 });

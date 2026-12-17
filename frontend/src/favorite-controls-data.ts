@@ -8,6 +8,13 @@ export interface LightModeGroups {
   rgb: LightControlMode[];
 }
 
+export interface LightControlTarget {
+  mode: LightControlMode;
+  value: number;
+  hue: number;
+  saturation: number;
+}
+
 const COLOR_TEMP_WARM_RGB = [255, 154, 60] as const;
 const COLOR_TEMP_NEUTRAL_RGB = [255, 240, 220] as const;
 const COLOR_TEMP_COLD_RGB = [97, 181, 240] as const;
@@ -60,22 +67,7 @@ export function lightAccentColor(
   if (colorMode === "color_temp") {
     const kelvin = Number(attributes.color_temp_kelvin);
     if (Number.isFinite(kelvin)) {
-      const minKelvin = Number(attributes.min_color_temp_kelvin) || 2000;
-      const maxKelvin = Number(attributes.max_color_temp_kelvin) || 6500;
-      const ratio = maxKelvin === minKelvin
-        ? 0
-        : Math.min(1, Math.max(0, (kelvin - minKelvin) / (maxKelvin - minKelvin)));
-      const neutralPoint = 0.35;
-      const start = ratio < neutralPoint ? COLOR_TEMP_WARM_RGB : COLOR_TEMP_NEUTRAL_RGB;
-      const end = ratio < neutralPoint ? COLOR_TEMP_NEUTRAL_RGB : COLOR_TEMP_COLD_RGB;
-      const segmentRatio = ratio < neutralPoint
-        ? ratio / neutralPoint
-        : (ratio - neutralPoint) / (1 - neutralPoint);
-      return rgbToHex(
-        start.map((channel, index) =>
-          Math.round(channel + (end[index] - channel) * segmentRatio)
-        )
-      );
+      return colorTemperatureAccent(kelvin, attributes);
     }
   }
 
@@ -102,6 +94,66 @@ export function lightAccentColor(
   }
 
   return undefined;
+}
+
+export function lightControlPreviewAccent(
+  target: LightControlTarget,
+  attributes: Record<string, unknown>
+): string | undefined {
+  if (target.mode === "brightness") return undefined;
+  if (target.mode === "color_temp") {
+    return colorTemperatureAccent(target.value, attributes);
+  }
+  const hue = target.mode === "hue" ? target.value : target.hue;
+  const saturation =
+    target.mode === "saturation" ? target.value : target.saturation;
+  return rgbToHex(hsToRgb(hue, saturation));
+}
+
+export function lightControlTargetMatchesState(
+  entityId: string,
+  target: LightControlTarget,
+  attributes: Record<string, unknown>
+): boolean {
+  if (target.mode === "brightness") {
+    const brightness = Number(attributes.brightness);
+    return Number.isFinite(brightness) &&
+      Math.abs((brightness * 100) / 255 - target.value) <= 2;
+  }
+  if (target.mode === "color_temp") {
+    const kelvin = Number(attributes.color_temp_kelvin);
+    return Number.isFinite(kelvin) &&
+      Math.abs(kelvin - target.value) <= Math.max(75, target.value * 0.02);
+  }
+
+  const [hue, saturation] = currentLightHsColor(entityId, attributes);
+  const targetHue = target.mode === "hue" ? target.value : target.hue;
+  const targetSaturation =
+    target.mode === "saturation" ? target.value : target.saturation;
+  return Math.abs(saturation - targetSaturation) <= 5 &&
+    (targetSaturation <= 5 || hueDistance(hue, targetHue) <= 5);
+}
+
+function colorTemperatureAccent(
+  kelvin: number,
+  attributes: Record<string, unknown>
+): string {
+  const minKelvin = Number(attributes.min_color_temp_kelvin) || 2000;
+  const maxKelvin = Number(attributes.max_color_temp_kelvin) || 6500;
+  const ratio = maxKelvin === minKelvin
+    ? 0
+    : Math.min(1, Math.max(0, (kelvin - minKelvin) / (maxKelvin - minKelvin)));
+  const neutralPoint = 0.35;
+  const start = ratio < neutralPoint ? COLOR_TEMP_WARM_RGB : COLOR_TEMP_NEUTRAL_RGB;
+  const end = ratio < neutralPoint ? COLOR_TEMP_NEUTRAL_RGB : COLOR_TEMP_COLD_RGB;
+  const segmentRatio = ratio < neutralPoint
+    ? ratio / neutralPoint
+    : (ratio - neutralPoint) / (1 - neutralPoint);
+  return rgbToHex(
+    start.map((channel, index) =>
+      Math.round(channel + (end[index] - channel) * segmentRatio)
+    )
+  );
 }
 
 function hsToRgb(hue: number, saturation: number): number[] {
@@ -139,6 +191,11 @@ function rgbToHs(red: number, green: number, blue: number): [number, number] {
   }
   if (hue < 0) hue += 360;
   return [hue, max === 0 ? 0 : (delta / max) * 100];
+}
+
+function hueDistance(first: number, second: number): number {
+  const distance = Math.abs(first - second) % 360;
+  return Math.min(distance, 360 - distance);
 }
 
 const RGB_COLOR_MODES = new Set(["hs", "xy", "rgb", "rgbw", "rgbww"]);
@@ -187,6 +244,17 @@ export function getLightModeGroups(
   return { white, rgb };
 }
 
+export function nextLightControlMode(
+  group: "white" | "rgb",
+  current: LightControlMode,
+  groups: LightModeGroups
+): LightControlMode {
+  const modes = groups[group];
+  if (modes.length < 2) return modes[0] ?? current;
+  const currentIndex = modes.indexOf(current);
+  return modes[(currentIndex + 1) % modes.length];
+}
+
 interface OutletHass extends ObzorGroupingHass {
   language: string;
 }
@@ -221,7 +289,7 @@ function outletReadings(hass: OutletHass, entityId: string): string[] {
   let power: string | undefined;
   for (const [sensorId, entry] of Object.entries(hass.entities ?? {})) {
     if (entry.device_id !== deviceId || !sensorId.startsWith("sensor.")) continue;
-    if (entry.hidden_by || entry.disabled_by) continue;
+    if (entry.hidden || entry.disabled_by) continue;
     const sensor = hass.states[sensorId];
     if (!sensor || sensor.state === "unavailable" || sensor.state === "unknown") continue;
     const details = sensor.attributes;

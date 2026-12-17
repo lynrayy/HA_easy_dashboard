@@ -1,3 +1,14 @@
+export function isHiddenEntityType(entityId, state, hiddenTypes) {
+    const [domain] = entityId.split(".", 1);
+    return hiddenTypes.some((type) => {
+        const separator = type.indexOf("/");
+        if (separator === -1)
+            return type === domain;
+        return (type.slice(0, separator) === domain &&
+            type.slice(separator + 1) ===
+                (state?.attributes.device_class ?? "none"));
+    });
+}
 const EXCLUDED_DEVICE_NAME_PARTS = [
     "phone",
     "telephone",
@@ -7,24 +18,36 @@ const EXCLUDED_DEVICE_NAME_PARTS = [
     "notebook",
     "remote",
 ];
-export function isRealEntity(hass, entityId) {
-    const entry = hass.entities?.[entityId];
+function isHiddenOnDashboard(hass, entityId) {
+    return hass.entities?.[entityId]?.hidden === true;
+}
+export function isRealEntity(hass, entityId, includeHidden = false) {
+    const entry = getVisibleEntityEntry(hass, entityId, includeHidden);
     if (!entry)
         return undefined;
-    if (entry.hidden_by || entry.disabled_by || entry.entity_category)
+    if (entry.device_id)
+        return entry;
+    if (entry.platform !== "template")
         return undefined;
+    return entry;
+}
+export function getVisibleEntityEntry(hass, entityId, includeHidden = false) {
+    const entry = hass.entities?.[entityId];
+    if (!entry ||
+        (entry.hidden && !includeHidden) ||
+        entry.disabled_by ||
+        entry.entity_category) {
+        return undefined;
+    }
     if (entry.device_id) {
         const device = hass.devices?.[entry.device_id];
         if (!device || device.disabled_by)
             return undefined;
     }
-    else if (entry.platform !== "template") {
-        return undefined;
-    }
     return entry;
 }
-export function resolveAreaId(hass, entityId) {
-    const entry = isRealEntity(hass, entityId);
+export function resolveAreaId(hass, entityId, includeHidden = false) {
+    const entry = getVisibleEntityEntry(hass, entityId, includeHidden);
     if (!entry)
         return undefined;
     if (entry.area_id)
@@ -77,7 +100,7 @@ export function isMobileEntity(hass, entityId) {
         return false;
     return hass.states[entityId]?.attributes.device_class === "battery";
 }
-export function groupEntitiesByArea(hass, areaId, automationAreas) {
+export function groupEntitiesByArea(hass, areaId, automationAreas, hiddenTypes = []) {
     const result = {
         main: [],
         lighting: [],
@@ -87,7 +110,11 @@ export function groupEntitiesByArea(hass, areaId, automationAreas) {
         other: [],
     };
     for (const entityId of Object.keys(hass.states)) {
+        if (isHiddenOnDashboard(hass, entityId))
+            continue;
         const domain = entityId.split(".", 1)[0];
+        if (isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes))
+            continue;
         if (domain === "automation") {
             const referencedAreas = automationAreas?.[entityId];
             const belongsToArea = referencedAreas
@@ -98,13 +125,14 @@ export function groupEntitiesByArea(hass, areaId, automationAreas) {
             }
         }
         else if (resolveAreaId(hass, entityId) === areaId) {
-            if (domain === "light") {
+            const isReal = isRealEntity(hass, entityId) !== undefined;
+            if (isReal && domain === "light") {
                 result.lighting.push(entityId);
             }
-            else if (domain === "switch") {
+            else if (isReal && domain === "switch") {
                 result.sockets.push(entityId);
             }
-            else if (isMobileEntity(hass, entityId)) {
+            else if (isReal && isMobileEntity(hass, entityId)) {
                 result.mobile.push(entityId);
             }
             else {
@@ -125,6 +153,44 @@ export function groupOtherEntitiesByDomain(entityIds) {
     return [...groups.entries()]
         .sort(([first], [second]) => first.localeCompare(second))
         .map(([domain, ids]) => ({ domain, entityIds: ids }));
+}
+export function groupUnassignedEntities(hass, hiddenTypes = [], automationAreas) {
+    const result = {
+        main: [],
+        lighting: [],
+        sockets: [],
+        mobile: [],
+        automations: [],
+        other: [],
+    };
+    for (const entityId of Object.keys(hass.states)) {
+        if (isHiddenOnDashboard(hass, entityId))
+            continue;
+        const domain = entityId.split(".", 1)[0];
+        if (domain === "automation") {
+            if (isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes) ||
+                resolveAutomationAreaId(hass, entityId, automationAreas) !== undefined)
+                continue;
+            result.automations.push(entityId);
+            continue;
+        }
+        if (isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes) ||
+            resolveAreaId(hass, entityId) !== undefined)
+            continue;
+        if (domain === "light") {
+            result.lighting.push(entityId);
+        }
+        else if (domain === "switch") {
+            result.sockets.push(entityId);
+        }
+        else if (isMobileEntity(hass, entityId)) {
+            result.mobile.push(entityId);
+        }
+        else {
+            result.other.push(entityId);
+        }
+    }
+    return result;
 }
 export function shouldRegenerateForRegistryChanges(oldHass, newHass) {
     return (oldHass.entities !== newHass.entities ||

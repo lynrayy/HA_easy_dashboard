@@ -3,7 +3,7 @@ export interface ObzorEntityRegistryEntry {
   device_id?: string | null;
   area_id?: string | null;
   disabled_by?: unknown;
-  hidden_by?: unknown;
+  hidden?: boolean;
   entity_category?: unknown;
   platform?: string;
 }
@@ -22,6 +22,23 @@ export interface ObzorState {
   entity_id: string;
   state: string;
   attributes: Record<string, unknown>;
+}
+
+export function isHiddenEntityType(
+  entityId: string,
+  state: ObzorState | undefined,
+  hiddenTypes: readonly string[]
+): boolean {
+  const [domain] = entityId.split(".", 1);
+  return hiddenTypes.some((type) => {
+    const separator = type.indexOf("/");
+    if (separator === -1) return type === domain;
+    return (
+      type.slice(0, separator) === domain &&
+      type.slice(separator + 1) ===
+        (state?.attributes.device_class ?? "none")
+    );
+  });
 }
 
 export interface ObzorGroupingHass {
@@ -55,28 +72,53 @@ const EXCLUDED_DEVICE_NAME_PARTS = [
   "remote",
 ];
 
-export function isRealEntity(
+function isHiddenOnDashboard(
   hass: ObzorGroupingHass,
   entityId: string
+): boolean {
+  return hass.entities?.[entityId]?.hidden === true;
+}
+
+export function isRealEntity(
+  hass: ObzorGroupingHass,
+  entityId: string,
+  includeHidden = false
+): ObzorEntityRegistryEntry | undefined {
+  const entry = getVisibleEntityEntry(hass, entityId, includeHidden);
+  if (!entry) return undefined;
+
+  if (entry.device_id) return entry;
+  if (entry.platform !== "template") return undefined;
+  return entry;
+}
+
+export function getVisibleEntityEntry(
+  hass: ObzorGroupingHass,
+  entityId: string,
+  includeHidden = false
 ): ObzorEntityRegistryEntry | undefined {
   const entry = hass.entities?.[entityId];
-  if (!entry) return undefined;
-  if (entry.hidden_by || entry.disabled_by || entry.entity_category) return undefined;
-
+  if (
+    !entry ||
+    (entry.hidden && !includeHidden) ||
+    entry.disabled_by ||
+    entry.entity_category
+  ) {
+    return undefined;
+  }
   if (entry.device_id) {
     const device = hass.devices?.[entry.device_id];
     if (!device || device.disabled_by) return undefined;
-  } else if (entry.platform !== "template") {
-    return undefined;
   }
   return entry;
 }
 
 export function resolveAreaId(
   hass: ObzorGroupingHass,
-  entityId: string
+  entityId: string,
+  includeHidden = false
 ): string | undefined {
-  const entry = isRealEntity(hass, entityId);
+  const entry = getVisibleEntityEntry(hass, entityId, includeHidden);
   if (!entry) return undefined;
   if (entry.area_id) return entry.area_id;
   if (!entry.device_id) return undefined;
@@ -136,7 +178,8 @@ export function isMobileEntity(
 export function groupEntitiesByArea(
   hass: ObzorGroupingHass,
   areaId: string,
-  automationAreas?: Record<string, string[]>
+  automationAreas?: Record<string, string[]>,
+  hiddenTypes: readonly string[] = []
 ): ObzorGroupedEntities {
   const result: ObzorGroupedEntities = {
     main: [],
@@ -148,7 +191,9 @@ export function groupEntitiesByArea(
   };
 
   for (const entityId of Object.keys(hass.states)) {
+    if (isHiddenOnDashboard(hass, entityId)) continue;
     const domain = entityId.split(".", 1)[0];
+    if (isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes)) continue;
     if (domain === "automation") {
       const referencedAreas = automationAreas?.[entityId];
       const belongsToArea =
@@ -159,11 +204,12 @@ export function groupEntitiesByArea(
         result.automations.push(entityId);
       }
     } else if (resolveAreaId(hass, entityId) === areaId) {
-      if (domain === "light") {
+      const isReal = isRealEntity(hass, entityId) !== undefined;
+      if (isReal && domain === "light") {
         result.lighting.push(entityId);
-      } else if (domain === "switch") {
+      } else if (isReal && domain === "switch") {
         result.sockets.push(entityId);
-      } else if (isMobileEntity(hass, entityId)) {
+      } else if (isReal && isMobileEntity(hass, entityId)) {
         result.mobile.push(entityId);
       } else {
         result.other.push(entityId);
@@ -187,6 +233,47 @@ export function groupOtherEntitiesByDomain(
   return [...groups.entries()]
     .sort(([first], [second]) => first.localeCompare(second))
     .map(([domain, ids]) => ({ domain, entityIds: ids }));
+}
+
+export function groupUnassignedEntities(
+  hass: ObzorGroupingHass,
+  hiddenTypes: readonly string[] = [],
+  automationAreas?: Record<string, string[]>
+): ObzorGroupedEntities {
+  const result: ObzorGroupedEntities = {
+    main: [],
+    lighting: [],
+    sockets: [],
+    mobile: [],
+    automations: [],
+    other: [],
+  };
+  for (const entityId of Object.keys(hass.states)) {
+    if (isHiddenOnDashboard(hass, entityId)) continue;
+    const domain = entityId.split(".", 1)[0];
+    if (domain === "automation") {
+      if (
+        isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes) ||
+        resolveAutomationAreaId(hass, entityId, automationAreas) !== undefined
+      ) continue;
+      result.automations.push(entityId);
+      continue;
+    }
+    if (
+      isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes) ||
+      resolveAreaId(hass, entityId) !== undefined
+    ) continue;
+    if (domain === "light") {
+      result.lighting.push(entityId);
+    } else if (domain === "switch") {
+      result.sockets.push(entityId);
+    } else if (isMobileEntity(hass, entityId)) {
+      result.mobile.push(entityId);
+    } else {
+      result.other.push(entityId);
+    }
+  }
+  return result;
 }
 
 export function shouldRegenerateForRegistryChanges(

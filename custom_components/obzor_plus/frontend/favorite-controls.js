@@ -1,7 +1,7 @@
-import { currentLightHsColor, getLightModeGroups, rememberLightHue, } from "./favorite-controls-data.js?v=a46af252f478db68";
-import { getObzorLocale } from "./localization.js?v=a46af252f478db68";
+import { currentLightHsColor, getLightModeGroups, lightControlPreviewAccent, lightControlTargetMatchesState, nextLightControlMode, rememberLightHue, } from "./favorite-controls-data.js?v=b10a1fb6f611f6f0";
+import { serializeLightServiceCall } from "./light-service-queue.js?v=b10a1fb6f611f6f0";
+import { getObzorLocale } from "./localization.js?v=b10a1fb6f611f6f0";
 const LIGHT_MODE_BY_ENTITY = new Map();
-const LIGHT_SERVICE_INTERVAL_MS = 500;
 function modeLabel(mode, locale) {
     switch (mode) {
         case "brightness":
@@ -26,21 +26,15 @@ function modeIcon(mode) {
             return "mdi:gradient-horizontal";
     }
 }
-function nextGroupMode(group, current, groups) {
-    const modes = groups[group];
-    if (modes.length < 2)
-        return modes[0] ?? current;
-    return modes[(modes.indexOf(current) + 1) % modes.length];
-}
 class ObzorPlusLightModeFeature extends HTMLElement {
     _hass;
     _context;
     _config;
     _isDragging = false;
-    _lastServiceAt = 0;
     _lastServiceSignature;
-    _pendingServiceData;
-    _pendingServiceTimer;
+    _serviceQueue = Promise.resolve();
+    _pendingServiceCount = 0;
+    _optimisticTarget;
     constructor() {
         super();
         this.attachShadow({ mode: "open" });
@@ -51,11 +45,15 @@ class ObzorPlusLightModeFeature extends HTMLElement {
     }
     set hass(hass) {
         this._hass = hass;
-        if (this._isDragging)
+        this._reconcileOptimisticTarget();
+        if (this._isDragging || this._pendingServiceCount > 0)
             return;
         this._render();
     }
     set context(context) {
+        if (context.entity_id !== this._context?.entity_id) {
+            this._clearOptimisticTarget(this._context?.entity_id);
+        }
         this._context = context;
         this._render();
     }
@@ -92,6 +90,10 @@ class ObzorPlusLightModeFeature extends HTMLElement {
         const attributes = stateObj.attributes;
         const minKelvin = Number(attributes.min_color_temp_kelvin) || 2000;
         const maxKelvin = Number(attributes.max_color_temp_kelvin) || 6500;
+        const optimisticTarget = this._optimisticTarget?.entityId === entityId &&
+            this._optimisticTarget.target.mode === mode
+            ? this._optimisticTarget.target
+            : undefined;
         const slider = document.createElement("ha-control-slider");
         slider.mode = mode === "brightness" ? "start" : "cursor";
         slider.min = mode === "brightness" ? 1 : mode === "color_temp" ? minKelvin : 0;
@@ -105,15 +107,23 @@ class ObzorPlusLightModeFeature extends HTMLElement {
                         : 100;
         slider.value =
             mode === "brightness"
-                ? typeof attributes.brightness === "number"
-                    ? Math.max(1, Math.round((attributes.brightness * 100) / 255))
-                    : undefined
+                ? optimisticTarget
+                    ? optimisticTarget.value
+                    : typeof attributes.brightness === "number"
+                        ? Math.max(1, Math.round((attributes.brightness * 100) / 255))
+                        : undefined
                 : mode === "color_temp"
-                    ? Number(attributes.color_temp_kelvin) ||
-                        Math.round((minKelvin + maxKelvin) / 2)
+                    ? optimisticTarget
+                        ? optimisticTarget.value
+                        : Number(attributes.color_temp_kelvin) ||
+                            Math.round((minKelvin + maxKelvin) / 2)
                     : mode === "hue"
-                        ? hue
-                        : saturation;
+                        ? optimisticTarget
+                            ? optimisticTarget.value
+                            : hue
+                        : optimisticTarget
+                            ? optimisticTarget.value
+                            : saturation;
         slider.label = modeLabel(mode, locale);
         slider.unit =
             mode === "brightness" || mode === "saturation"
@@ -145,19 +155,16 @@ class ObzorPlusLightModeFeature extends HTMLElement {
         slider.addEventListener("slider-moved", (event) => this._sliderMoved(event, mode, entityId, hue, saturation));
         slider.addEventListener("value-changed", (event) => this._valueChanged(event, mode, entityId, hue, saturation));
         const buttonGroups = [
-            ...(groups.white.length > 1 ? ["white"] : []),
-            ...(groups.rgb.length > 1 ? ["rgb"] : []),
+            ...(groups.white.length > 0 ? ["white"] : []),
+            ...(groups.rgb.length > 0 ? ["rgb"] : []),
         ];
         const buttonMarkup = buttonGroups
             .map((group) => {
             const selected = selection[group];
-            const groupModes = groups[group];
-            const next = groupModes.includes(selection.active)
-                ? nextGroupMode(group, selected, groups)
-                : selected;
+            const next = nextLightControlMode(group, selected, groups);
             const groupLabel = group === "white" ? locale.whiteLightMode : locale.rgbLightMode;
             const label = `${groupLabel}: ${modeLabel(next, locale)}`;
-            return `<button class="mode-button" type="button" data-group="${group}" aria-label="${label}" title="${label}"><ha-icon icon="${modeIcon(selected)}"></ha-icon></button>`;
+            return `<button class="mode-button" type="button" data-group="${group}" aria-label="${label}" title="${label}"><ha-icon icon="${modeIcon(next)}"></ha-icon></button>`;
         })
             .join("");
         root.innerHTML = `<style>:host{display:block;width:100%;pointer-events:auto}.row{display:grid;grid-template-columns:minmax(0,1fr) repeat(${buttonGroups.length},42px);gap:10px;align-items:center;width:100%}.slider{min-width:0}.mode-button{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:var(--feature-border-radius,12px);background:var(--secondary-background-color);color:var(--primary-text-color);cursor:pointer}.mode-button:hover{filter:brightness(.96)}.mode-button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}.mode-button ha-icon{--mdc-icon-size:22px}</style><div class="row"><div class="slider"></div>${buttonMarkup}</div>`;
@@ -166,9 +173,7 @@ class ObzorPlusLightModeFeature extends HTMLElement {
             button.addEventListener("click", (event) => {
                 event.stopPropagation();
                 const group = button.dataset.group;
-                const next = groups[group].includes(selection.active)
-                    ? nextGroupMode(group, selection[group], groups)
-                    : selection[group];
+                const next = nextLightControlMode(group, selection[group], groups);
                 selection[group] = next;
                 selection.active = next;
                 this._render();
@@ -177,16 +182,20 @@ class ObzorPlusLightModeFeature extends HTMLElement {
     }
     _valueChanged(event, mode, entityId, hue, saturation) {
         event.stopPropagation();
-        if (!this._hass)
-            return;
-        const value = Number(event.detail.value);
-        if (!Number.isFinite(value))
-            return;
         this._isDragging = false;
+        const value = Number(event.detail.value);
+        if (!Number.isFinite(value)) {
+            if (this._pendingServiceCount === 0)
+                this._render();
+            return;
+        }
+        this._setOptimisticTarget(mode, entityId, value, hue, saturation);
         const serviceData = this._serviceData(mode, entityId, value, hue, saturation);
-        this._clearPendingService();
         if (JSON.stringify(serviceData) !== this._lastServiceSignature) {
             this._sendService(serviceData);
+        }
+        else {
+            this._reconcileOptimisticTarget();
         }
     }
     _sliderMoved(event, mode, entityId, hue, saturation) {
@@ -199,7 +208,7 @@ class ObzorPlusLightModeFeature extends HTMLElement {
         this._isDragging = true;
         if (mode === "hue")
             rememberLightHue(entityId, value);
-        this._queueService(this._serviceData(mode, entityId, value, hue, saturation));
+        this._setOptimisticTarget(mode, entityId, value, hue, saturation);
     }
     _serviceData(mode, entityId, value, hue, saturation) {
         const serviceData = { entity_id: entityId };
@@ -211,40 +220,63 @@ class ObzorPlusLightModeFeature extends HTMLElement {
             serviceData.hs_color = mode === "hue" ? [value, saturation] : [hue, value];
         return serviceData;
     }
-    _queueService(serviceData) {
-        if (!this._hass)
-            return;
-        const elapsed = Date.now() - this._lastServiceAt;
-        if (elapsed >= LIGHT_SERVICE_INTERVAL_MS) {
-            this._clearPendingService();
-            this._sendService(serviceData);
-            return;
-        }
-        this._pendingServiceData = serviceData;
-        if (this._pendingServiceTimer === undefined) {
-            this._pendingServiceTimer = window.setTimeout(() => {
-                const latest = this._pendingServiceData;
-                this._clearPendingService();
-                if (latest)
-                    this._sendService(latest);
-            }, LIGHT_SERVICE_INTERVAL_MS - elapsed);
-        }
-    }
     _sendService(serviceData) {
-        if (!this._hass)
+        const hass = this._hass;
+        if (!hass)
             return;
-        this._lastServiceAt = Date.now();
         this._lastServiceSignature = JSON.stringify(serviceData);
-        void this._hass.callService("light", "turn_on", serviceData).catch((error) => {
+        this._pendingServiceCount += 1;
+        this._serviceQueue = serializeLightServiceCall(this._serviceQueue, () => hass.callService("light", "turn_on", serviceData), (error) => {
             console.error("Unable to control favorite light", error);
+            if (this._optimisticTarget?.signature ===
+                JSON.stringify(serviceData)) {
+                this._lastServiceSignature = undefined;
+                this._clearOptimisticTarget(this._optimisticTarget.entityId);
+            }
+        }).finally(() => {
+            this._pendingServiceCount -= 1;
+            if (this._pendingServiceCount === 0 && !this._isDragging) {
+                this._render();
+            }
         });
     }
-    _clearPendingService() {
-        if (this._pendingServiceTimer !== undefined) {
-            window.clearTimeout(this._pendingServiceTimer);
-            this._pendingServiceTimer = undefined;
+    _setOptimisticTarget(mode, entityId, value, hue, saturation) {
+        const target = { mode, value, hue, saturation };
+        const serviceData = this._serviceData(mode, entityId, value, hue, saturation);
+        this._optimisticTarget = {
+            entityId,
+            target,
+            signature: JSON.stringify(serviceData),
+        };
+        this._dispatchAccentPreview(entityId, lightControlPreviewAccent(target, this._hass?.states[entityId]?.attributes ?? {}));
+    }
+    _reconcileOptimisticTarget() {
+        const pending = this._optimisticTarget;
+        if (!pending)
+            return;
+        const stateObj = this._hass?.states[pending.entityId];
+        if (stateObj?.state === "unavailable" ||
+            (stateObj &&
+                lightControlTargetMatchesState(pending.entityId, pending.target, stateObj.attributes))) {
+            this._clearOptimisticTarget(pending.entityId);
         }
-        this._pendingServiceData = undefined;
+    }
+    _clearOptimisticTarget(entityId) {
+        if (!this._optimisticTarget)
+            return;
+        const targetEntityId = this._optimisticTarget.entityId;
+        this._optimisticTarget = undefined;
+        if (entityId)
+            this._dispatchAccentPreview(entityId, undefined);
+        else
+            this._dispatchAccentPreview(targetEntityId, undefined);
+    }
+    _dispatchAccentPreview(entityId, accent) {
+        this.dispatchEvent(new CustomEvent("light-control-accent-preview", {
+            detail: { entityId, accent },
+            bubbles: true,
+            composed: true,
+        }));
     }
 }
 if (!customElements.get("obzor-plus-light-mode-feature")) {

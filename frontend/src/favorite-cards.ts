@@ -144,6 +144,8 @@ abstract class ObzorPlusEntityCard extends HTMLElement implements FavoriteCardEl
 }
 
 class ObzorPlusLightCard extends ObzorPlusEntityCard {
+  private _previewAccent?: string;
+
   static getStubConfig(hass?: FavoriteCardHass): FavoriteCardConfig {
     return { entity: Object.keys(hass?.states ?? {}).find((id) => id.startsWith("light.")) ?? "" };
   }
@@ -157,7 +159,6 @@ class ObzorPlusLightCard extends ObzorPlusEntityCard {
     const hass = this._hass;
     const entityId = this.entityId;
     if (!this.shadowRoot || !state || !hass || !entityId) return;
-    const accent = state.state === "on" ? lightAccentColor(hass, entityId) : undefined;
     let card = this.shadowRoot.querySelector("ha-card");
     if (!card) {
       this.renderHeader(
@@ -190,9 +191,37 @@ class ObzorPlusLightCard extends ObzorPlusEntityCard {
       controls.className = "light-controls";
       controls.setConfig?.({});
       controls.context = { entity_id: entityId };
+      controls.addEventListener(
+        "light-control-accent-preview",
+        (event: Event) => {
+          const detail = (
+            event as CustomEvent<{ entityId: string; accent?: string }>
+          ).detail;
+          if (detail.entityId !== this.entityId) return;
+          this._previewAccent = detail.accent;
+          const previewAccent =
+            this._previewAccent ??
+            (this.state?.state === "on" && this._hass && this.entityId
+              ? lightAccentColor(this._hass, this.entityId)
+              : undefined);
+          const style = previewAccent
+            ? `--obzor-accent:${previewAccent};--obzor-icon-accent:${previewAccent};--feature-color:${previewAccent};--tile-color:${previewAccent}`
+            : "";
+          if (style) {
+            this.shadowRoot?.host.setAttribute("style", style);
+            this.shadowRoot?.querySelector("ha-card")?.setAttribute("style", style);
+          } else {
+            this.shadowRoot?.host.removeAttribute("style");
+            this.shadowRoot?.querySelector("ha-card")?.removeAttribute("style");
+          }
+        }
+      );
       card?.append(controls);
     }
     controls.hass = hass;
+    const accent =
+      this._previewAccent ??
+      (state.state === "on" ? lightAccentColor(hass, entityId) : undefined);
     if (accent) {
       this.shadowRoot.host.setAttribute("style", `--obzor-accent:${accent};--obzor-icon-accent:${accent};--feature-color:${accent};--tile-color:${accent}`);
       card?.setAttribute("style", `--obzor-accent:${accent};--obzor-icon-accent:${accent};--feature-color:${accent};--tile-color:${accent}`);

@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 
 import {
   groupEntitiesByArea,
+  groupUnassignedEntities,
+  isHiddenEntityType,
   isMobileEntity,
   resolveAreaId,
   resolveAutomationAreaId,
@@ -11,6 +13,7 @@ import {
   shouldRegenerateForRegistryChanges,
 } from "../dist-tests/device-sections.js";
 import {
+  createAreaSettingsAccessSection,
   createFavoriteCardConfig,
   createAutomationsSection,
   createEntitySection,
@@ -38,7 +41,7 @@ function hassWithEntities(overrides = {}) {
       "sensor.vacuum_battery": { entity_id: "sensor.vacuum_battery", device_id: "vacuum", area_id: null },
       "vacuum.robot": { entity_id: "vacuum.robot", device_id: "vacuum", area_id: null },
       "automation.living": { entity_id: "automation.living", area_id: "living_room" },
-      "sensor.hidden": { entity_id: "sensor.hidden", device_id: "hidden", area_id: "living_room", hidden_by: "user" },
+      "sensor.hidden": { entity_id: "sensor.hidden", device_id: "hidden", area_id: "living_room", hidden: true },
       ...overrides.entities,
     },
     devices: {
@@ -64,11 +67,121 @@ test("groups lighting, switches, mobile, automations and other entities by area"
   assert.ok(!grouped.other.includes("sensor.hidden"));
 });
 
+test("includes directly assigned entities without device IDs in Other", () => {
+  const hass = hassWithEntities({
+    states: {
+      "water_heater.demo_water_heater": {
+        entity_id: "water_heater.demo_water_heater",
+        state: "eco",
+        attributes: {},
+      },
+      "water_heater.demo_water_heater_celsius": {
+        entity_id: "water_heater.demo_water_heater_celsius",
+        state: "eco",
+        attributes: {},
+      },
+    },
+    entities: {
+      "water_heater.demo_water_heater": {
+        entity_id: "water_heater.demo_water_heater",
+        device_id: null,
+        area_id: "living_room",
+        platform: "demo",
+      },
+      "water_heater.demo_water_heater_celsius": {
+        entity_id: "water_heater.demo_water_heater_celsius",
+        device_id: null,
+        area_id: "living_room",
+        platform: "demo",
+      },
+    },
+  });
+
+  const grouped = groupEntitiesByArea(hass, "living_room");
+  assert.deepEqual(
+    grouped.other.filter((entityId) => entityId.startsWith("water_heater.")),
+    [
+      "water_heater.demo_water_heater",
+      "water_heater.demo_water_heater_celsius",
+    ]
+  );
+  assert.ok(
+    !groupUnassignedEntities(hass).other.includes("water_heater.demo_water_heater")
+  );
+});
+
 test("excludes phones and hidden or disabled entities", () => {
   const hass = hassWithEntities();
   assert.equal(isMobileEntity(hass, "sensor.phone_battery"), false);
   assert.equal(isMobileEntity(hass, "sensor.vacuum_battery"), true);
   assert.equal(resolveAreaId(hass, "sensor.hidden"), undefined);
+});
+
+test("filters dashboard-hidden entities from every automatic section", () => {
+  const hass = hassWithEntities({
+    states: {
+      "light.hidden": { entity_id: "light.hidden", state: "on", attributes: {} },
+      "switch.hidden": { entity_id: "switch.hidden", state: "on", attributes: {} },
+      "vacuum.hidden": { entity_id: "vacuum.hidden", state: "cleaning", attributes: {} },
+      "automation.hidden": { entity_id: "automation.hidden", state: "on", attributes: {} },
+      "water_heater.hidden": { entity_id: "water_heater.hidden", state: "eco", attributes: {} },
+    },
+    entities: {
+      "light.hidden": { entity_id: "light.hidden", device_id: "hidden_on_dashboard", hidden: true },
+      "switch.hidden": { entity_id: "switch.hidden", device_id: "hidden_on_dashboard", hidden: true },
+      "vacuum.hidden": { entity_id: "vacuum.hidden", device_id: "hidden_on_dashboard", hidden: true },
+      "automation.hidden": { entity_id: "automation.hidden", area_id: "living_room", hidden: true },
+      "water_heater.hidden": { entity_id: "water_heater.hidden", area_id: "living_room", hidden: true },
+    },
+    devices: {
+      hidden_on_dashboard: { id: "hidden_on_dashboard", area_id: "living_room" },
+    },
+  });
+  const hiddenAutomations = { "automation.hidden": ["living_room"] };
+
+  const area = groupEntitiesByArea(hass, "living_room", hiddenAutomations);
+  const unassigned = groupUnassignedEntities(hass, [], hiddenAutomations);
+  for (const entityId of [
+    "light.hidden",
+    "switch.hidden",
+    "vacuum.hidden",
+    "automation.hidden",
+    "water_heater.hidden",
+  ]) {
+    assert.ok(!Object.values(area).some((entities) => entities.includes(entityId)));
+    assert.ok(!Object.values(unassigned).some((entities) => entities.includes(entityId)));
+  }
+});
+
+test("filters entity domains and device classes using Home Assistant entity type keys", () => {
+  const hass = hassWithEntities();
+  assert.equal(isHiddenEntityType("sensor.phone_battery", hass.states["sensor.phone_battery"], ["sensor"]), true);
+  assert.equal(isHiddenEntityType("sensor.phone_battery", hass.states["sensor.phone_battery"], ["sensor/battery"]), true);
+  assert.equal(isHiddenEntityType("sensor.phone_battery", hass.states["sensor.phone_battery"], ["sensor/temperature"]), false);
+  assert.equal(isHiddenEntityType("sensor.phone_battery", { entity_id: "sensor.no_class", state: "1", attributes: {} }, ["sensor/none"]), true);
+});
+
+test("groups area-less entities for the settings tab and filters their entity types", () => {
+  const hass = hassWithEntities({
+    states: {
+      "sensor.unassigned": {
+        entity_id: "sensor.unassigned",
+        state: "1",
+        attributes: { device_class: "temperature" },
+      },
+    },
+    entities: {
+      "sensor.unassigned": {
+        entity_id: "sensor.unassigned",
+        platform: "template",
+      },
+    },
+  });
+  const grouped = groupUnassignedEntities(hass, ["light"]);
+  assert.deepEqual(grouped.lighting, []);
+  assert.deepEqual(grouped.sockets, []);
+  assert.ok(grouped.other.includes("sensor.unassigned"));
+  assert.ok(!grouped.automations.includes("automation.living"));
 });
 
 test("groups every remaining entity by its domain, including new domains", () => {
@@ -193,13 +306,36 @@ test("creates native heading and tile card configs", () => {
   assert.deepEqual(createFavoriteCardConfig("light.kitchen"), {
     type: "custom:obzor-plus-light-card",
     entity: "light.kitchen",
-    grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+    grid_options: { columns: 6, rows: "auto", min_columns: 6 },
   });
 
   assert.deepEqual(createFavoriteCardConfig("switch.outlet"), {
     type: "custom:obzor-plus-outlet-card",
     entity: "switch.outlet",
-    grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+    grid_options: { columns: 6, rows: "auto", min_columns: 6 },
+  });
+
+  assert.deepEqual(createFavoriteCardConfig("cover.window"), {
+    type: "tile",
+    entity: "cover.window",
+    grid_options: { columns: 6, rows: "auto", min_columns: 6 },
+    features: [{ type: "cover-open-close" }],
+  });
+
+  assert.deepEqual(
+    createFavoriteCardConfig("water_heater.water_heater"),
+    {
+      type: "tile",
+      entity: "water_heater.water_heater",
+      grid_options: { columns: 6, rows: "auto", min_columns: 6 },
+      features: [{ type: "target-temperature" }],
+    }
+  );
+
+  assert.deepEqual(createFavoriteCardConfig("sensor.temperature"), {
+    type: "tile",
+    entity: "sensor.temperature",
+    grid_options: { columns: 6, rows: "auto", min_columns: 6 },
   });
 
   assert.deepEqual(createFavoriteCardConfig("vacuum.robot"), {
@@ -230,6 +366,44 @@ test("creates a full-width green Main section with 25 percent opacity", () => {
           type: "heading",
           heading: "Main",
           heading_style: "title",
+        },
+      ],
+    }
+  );
+});
+
+test("minimized favorite cards match automatic tile cards across device domains", () => {
+  for (const entityId of [
+    "light.living_room",
+    "switch.outlet",
+    "vacuum.robot",
+    "sensor.temperature",
+    "climate.living_room",
+  ]) {
+    assert.deepEqual(
+      createFavoriteCardConfig(entityId, true),
+      createTileCard(entityId),
+      entityId
+    );
+  }
+});
+
+test("adds a titleless settings access section for a hidden Main section", () => {
+  const areaSettings = { apply_individual: true, sections: { main: false } };
+  assert.deepEqual(
+    createAreaSettingsAccessSection("living_room", "ru", areaSettings),
+    {
+      type: "grid",
+      cards: [
+        {
+          type: "custom:obzor-plus-main-section",
+          areaId: "living_room",
+          locale: "ru",
+          title: "",
+          emptyText: "",
+          settingsOnly: true,
+          areaSettings,
+          grid_options: { columns: "full", rows: "auto" },
         },
       ],
     }

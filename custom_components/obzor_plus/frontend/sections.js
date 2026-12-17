@@ -5,27 +5,48 @@ export function createTileCard(entityId, _locale) {
         grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
     };
 }
-export function createFavoriteCardConfig(entityId) {
+export function createFavoriteCardConfig(entityId, minimize = false) {
+    if (minimize) {
+        const card = {
+            type: "tile",
+            entity: entityId,
+            grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
+        };
+        return card;
+    }
     if (entityId.startsWith("light.")) {
         return {
             type: "custom:obzor-plus-light-card",
             entity: entityId,
-            grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+            grid_options: { columns: 6, rows: "auto", min_columns: 6 },
         };
     }
     if (entityId.startsWith("switch.")) {
         return {
             type: "custom:obzor-plus-outlet-card",
             entity: entityId,
-            grid_options: { columns: 7, rows: "auto", min_columns: 7 },
+            grid_options: { columns: 6, rows: "auto", min_columns: 6 },
         };
     }
+    const domain = entityId.split(".", 1)[0];
     const card = {
         type: "tile",
         entity: entityId,
-        grid_options: { columns: 7, rows: "auto" },
+        grid_options: { columns: 6, rows: "auto", min_columns: 6 },
     };
+    const featureByDomain = {
+        cover: "cover-open-close",
+        climate: "target-temperature",
+        water_heater: "target-temperature",
+        fan: "fan-speed",
+        alarm_control_panel: "alarm-modes",
+        lock: "lock-commands",
+    };
+    const feature = featureByDomain[domain];
+    if (feature)
+        card.features = [{ type: feature }];
     if (entityId.startsWith("vacuum.")) {
+        card.grid_options = { columns: 7, rows: "auto" };
         card.features = [
             { type: "vacuum-commands", commands: ["start_pause", "stop", "return_home"] },
         ];
@@ -49,6 +70,23 @@ export function createMainSection(cards) {
             opacity: 25,
         },
         cards,
+    };
+}
+export function createAreaSettingsAccessSection(areaId, locale, areaSettings) {
+    return {
+        type: "grid",
+        cards: [
+            {
+                type: "custom:obzor-plus-main-section",
+                areaId,
+                locale,
+                title: "",
+                emptyText: "",
+                settingsOnly: true,
+                areaSettings,
+                grid_options: { columns: "full", rows: "auto" },
+            },
+        ],
     };
 }
 export function createEntitySection(title, entityIds, _includeBrightness = false, emptyText, locale) {

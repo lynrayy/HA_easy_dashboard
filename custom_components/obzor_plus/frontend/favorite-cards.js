@@ -1,6 +1,6 @@
-import { lightAccentColor, outletDetailsText } from "./favorite-controls-data.js?v=a46af252f478db68";
-import { getObzorLocale } from "./localization.js?v=a46af252f478db68";
-import "./favorite-controls.js?v=a46af252f478db68";
+import { lightAccentColor, outletDetailsText } from "./favorite-controls-data.js?v=b10a1fb6f611f6f0";
+import { getObzorLocale } from "./localization.js?v=b10a1fb6f611f6f0";
+import "./favorite-controls.js?v=b10a1fb6f611f6f0";
 function entityName(state) {
     return String(state.attributes.friendly_name ?? state.entity_id);
 }
@@ -92,6 +92,7 @@ class ObzorPlusEntityCard extends HTMLElement {
     }
 }
 class ObzorPlusLightCard extends ObzorPlusEntityCard {
+    _previewAccent;
     static getStubConfig(hass) {
         return { entity: Object.keys(hass?.states ?? {}).find((id) => id.startsWith("light.")) ?? "" };
     }
@@ -104,7 +105,6 @@ class ObzorPlusLightCard extends ObzorPlusEntityCard {
         const entityId = this.entityId;
         if (!this.shadowRoot || !state || !hass || !entityId)
             return;
-        const accent = state.state === "on" ? lightAccentColor(hass, entityId) : undefined;
         let card = this.shadowRoot.querySelector("ha-card");
         if (!card) {
             this.renderHeader(this.createStateIcon(state), entityName(state), stateText(state, hass));
@@ -127,9 +127,32 @@ class ObzorPlusLightCard extends ObzorPlusEntityCard {
             controls.className = "light-controls";
             controls.setConfig?.({});
             controls.context = { entity_id: entityId };
+            controls.addEventListener("light-control-accent-preview", (event) => {
+                const detail = event.detail;
+                if (detail.entityId !== this.entityId)
+                    return;
+                this._previewAccent = detail.accent;
+                const previewAccent = this._previewAccent ??
+                    (this.state?.state === "on" && this._hass && this.entityId
+                        ? lightAccentColor(this._hass, this.entityId)
+                        : undefined);
+                const style = previewAccent
+                    ? `--obzor-accent:${previewAccent};--obzor-icon-accent:${previewAccent};--feature-color:${previewAccent};--tile-color:${previewAccent}`
+                    : "";
+                if (style) {
+                    this.shadowRoot?.host.setAttribute("style", style);
+                    this.shadowRoot?.querySelector("ha-card")?.setAttribute("style", style);
+                }
+                else {
+                    this.shadowRoot?.host.removeAttribute("style");
+                    this.shadowRoot?.querySelector("ha-card")?.removeAttribute("style");
+                }
+            });
             card?.append(controls);
         }
         controls.hass = hass;
+        const accent = this._previewAccent ??
+            (state.state === "on" ? lightAccentColor(hass, entityId) : undefined);
         if (accent) {
             this.shadowRoot.host.setAttribute("style", `--obzor-accent:${accent};--obzor-icon-accent:${accent};--feature-color:${accent};--tile-color:${accent}`);
             card?.setAttribute("style", `--obzor-accent:${accent};--obzor-icon-accent:${accent};--feature-color:${accent};--tile-color:${accent}`);

@@ -35,6 +35,24 @@ export interface ObzorLocale {
   selectEntity: string;
   turnOutletOn: string;
   turnOutletOff: string;
+  settings: string;
+  hideEmptySections: string;
+  sectionsTitle: string;
+  hideTabs: string;
+  hideDeviceTypes: string;
+  unassigned: string;
+  individualSettings: string;
+  applyIndividualSettings: string;
+  name: string;
+  minimizeCards: string;
+  configureView: string;
+  hideIfEmpty: string;
+  hideTypes: string;
+  settingsSaveFailed: string;
+  typePickerAdd: string;
+  typePickerSearch: string;
+  typePickerRemove: string;
+  typePickerNoTypes: string;
 }
 
 const translations: Record<string, ObzorLocale> = {
@@ -75,6 +93,24 @@ const translations: Record<string, ObzorLocale> = {
     selectEntity: "Выберите устройство",
     turnOutletOn: "Включить розетку",
     turnOutletOff: "Выключить розетку",
+    settings: "Настройки",
+    hideEmptySections: "Скрывать секции, если нет устройств",
+    sectionsTitle: "Секции:",
+    hideTabs: "Скрыть вкладки:",
+    hideDeviceTypes: "Скрывать типы устройств:",
+    unassigned: "Неназначенные",
+    individualSettings: "Индивидуальные настройки вкладки",
+    applyIndividualSettings: "Применять индивидуальные настройки",
+    name: "Название",
+    minimizeCards: "Минимизировать карточки",
+    configureView: "Настроить вид",
+    hideIfEmpty: "Скрывать секции без устройств",
+    hideTypes: "Скрывать типы:",
+    settingsSaveFailed: "Не удалось сохранить настройки.",
+    typePickerAdd: "Добавить",
+    typePickerSearch: "Поиск",
+    typePickerRemove: "Удалить",
+    typePickerNoTypes: "Типы не найдены",
   },
   en: {
     main: "Main",
@@ -113,6 +149,24 @@ const translations: Record<string, ObzorLocale> = {
     selectEntity: "Select an entity",
     turnOutletOn: "Turn outlet on",
     turnOutletOff: "Turn outlet off",
+    settings: "Settings",
+    hideEmptySections: "Hide sections when no devices",
+    sectionsTitle: "Sections:",
+    hideTabs: "Hide tabs:",
+    hideDeviceTypes: "Hide device types:",
+    unassigned: "Unassigned",
+    individualSettings: "Individual tab settings",
+    applyIndividualSettings: "Apply individual settings",
+    name: "Name",
+    minimizeCards: "Minimize cards",
+    configureView: "Configure view",
+    hideIfEmpty: "Hide sections without devices",
+    hideTypes: "Hide types:",
+    settingsSaveFailed: "Unable to save settings.",
+    typePickerAdd: "Add",
+    typePickerSearch: "Search",
+    typePickerRemove: "Remove",
+    typePickerNoTypes: "No types found",
   },
 };
 

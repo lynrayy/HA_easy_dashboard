@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, FRONTEND_MODULE_URL
-from .storage import FavoritesStore
+from .storage import FavoritesStore, SettingsStore
 from .websocket_api import async_setup as async_setup_websocket
 
 
@@ -34,7 +34,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Obzor+ integration."""
     favorites = FavoritesStore(hass)
     await favorites.async_load()
+    settings = SettingsStore(hass)
+    await settings.async_load()
     hass.data.setdefault(DOMAIN, {})["favorites"] = favorites
+    hass.data.setdefault(DOMAIN, {})["settings"] = settings
     async_setup_websocket(hass)
 
     ha_websocket_api.async_register_command(

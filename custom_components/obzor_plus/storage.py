@@ -5,7 +5,12 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import FAVORITES_STORAGE_KEY, FAVORITES_STORAGE_VERSION
+from .const import (
+    FAVORITES_STORAGE_KEY,
+    FAVORITES_STORAGE_VERSION,
+    SETTINGS_STORAGE_KEY,
+    SETTINGS_STORAGE_VERSION,
+)
 
 
 class FavoritesStore:
@@ -60,3 +65,78 @@ class FavoritesStore:
         await self._store.async_save(
             {"device_ids": self.device_ids, "entity_ids": self.entity_ids}
         )
+
+
+DEFAULT_SETTINGS: dict[str, object] = {
+    "hide_empty_sections": False,
+    "sections": {
+        "main": True,
+        "lighting": True,
+        "sockets": True,
+        "mobile": True,
+        "automations": True,
+        "other": True,
+    },
+    "hidden_device_types": [],
+    "hidden_tabs": [],
+}
+
+
+class SettingsStore:
+    """Store shared global Obzor+ settings."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._store: Store[dict[str, object]] = Store(
+            hass, SETTINGS_STORAGE_VERSION, SETTINGS_STORAGE_KEY
+        )
+        sections = DEFAULT_SETTINGS["sections"]
+        self._settings: dict[str, object] = {
+            **DEFAULT_SETTINGS,
+            "sections": dict(sections) if isinstance(sections, dict) else {},
+            "hidden_device_types": [],
+            "hidden_tabs": [],
+        }
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load()
+        if not isinstance(data, dict):
+            return
+        sections = data.get("sections")
+        defaults_sections = DEFAULT_SETTINGS["sections"]
+        if not isinstance(sections, dict):
+            sections = {}
+        if not isinstance(defaults_sections, dict):
+            defaults_sections = {}
+        self._settings = {
+            **DEFAULT_SETTINGS,
+            **data,
+            "sections": {**defaults_sections, **sections},
+            "hidden_device_types": data.get("hidden_device_types", [])
+            if isinstance(data.get("hidden_device_types"), list)
+            else [],
+            "hidden_tabs": data.get("hidden_tabs", [])
+            if isinstance(data.get("hidden_tabs"), list)
+            else [],
+        }
+
+    @property
+    def data(self) -> dict[str, object]:
+        return self._settings
+
+    async def async_save(self, settings: dict[str, object]) -> None:
+        sections = settings.get("sections")
+        defaults_sections = DEFAULT_SETTINGS["sections"]
+        if not isinstance(sections, dict):
+            sections = {}
+        if not isinstance(defaults_sections, dict):
+            defaults_sections = {}
+        hidden_types = settings.get("hidden_device_types")
+        hidden_tabs = settings.get("hidden_tabs")
+        self._settings = {
+            **DEFAULT_SETTINGS,
+            **settings,
+            "sections": {**defaults_sections, **sections},
+            "hidden_device_types": hidden_types if isinstance(hidden_types, list) else [],
+            "hidden_tabs": hidden_tabs if isinstance(hidden_tabs, list) else [],
+        }
+        await self._store.async_save(self._settings)

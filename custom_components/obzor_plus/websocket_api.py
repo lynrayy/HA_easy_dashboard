@@ -13,7 +13,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 
-from .const import SIGNAL_FAVORITES_UPDATED
+from .const import SIGNAL_FAVORITES_UPDATED, SIGNAL_SETTINGS_UPDATED
 from .storage import FavoritesStore
 
 
@@ -96,6 +96,51 @@ async def websocket_toggle_favorite(
     )
 
 
+@websocket_api.async_response
+async def websocket_get_settings(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    connection.send_result(msg["id"], hass.data["obzor_plus"]["settings"].data)
+
+
+@callback
+def websocket_subscribe_settings(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    @callback
+    def send_settings() -> None:
+        connection.send_event(
+            msg["id"],
+            hass.data["obzor_plus"]["settings"].data,
+        )
+
+    unsub = async_dispatcher_connect(hass, SIGNAL_SETTINGS_UPDATED, send_settings)
+    connection.subscriptions[msg["id"]] = unsub
+    connection.send_result(msg["id"])
+    send_settings()
+
+
+@websocket_api.async_response
+async def websocket_save_settings(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    settings = msg.get("settings")
+    if not isinstance(settings, dict):
+        connection.send_error(
+            msg["id"], websocket_api.ERR_INVALID_FORMAT, "settings must be an object"
+        )
+        return
+    await hass.data["obzor_plus"]["settings"].async_save(settings)
+    async_dispatcher_send(hass, SIGNAL_SETTINGS_UPDATED)
+    connection.send_result(msg["id"], hass.data["obzor_plus"]["settings"].data)
+
+
 def async_setup(hass: HomeAssistant) -> None:
     """Register favorite commands."""
     websocket_api.async_register_command(
@@ -123,6 +168,33 @@ def async_setup(hass: HomeAssistant) -> None:
                 vol.Required("type"): "obzor_plus/toggle_favorite",
                 vol.Optional("device_id"): str,
                 vol.Optional("entity_id"): str,
+            }
+        ),
+    )
+    websocket_api.async_register_command(
+        hass,
+        "obzor_plus/settings",
+        websocket_get_settings,
+        websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
+            {vol.Required("type"): "obzor_plus/settings"}
+        ),
+    )
+    websocket_api.async_register_command(
+        hass,
+        "obzor_plus/subscribe_settings",
+        websocket_subscribe_settings,
+        websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
+            {vol.Required("type"): "obzor_plus/subscribe_settings"}
+        ),
+    )
+    websocket_api.async_register_command(
+        hass,
+        "obzor_plus/save_settings",
+        websocket_save_settings,
+        websocket_api.BASE_COMMAND_MESSAGE_SCHEMA.extend(
+            {
+                vol.Required("type"): "obzor_plus/save_settings",
+                vol.Required("settings"): dict,
             }
         ),
     )
