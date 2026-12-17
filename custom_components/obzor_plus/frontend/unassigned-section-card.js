@@ -1,5 +1,5 @@
-import { getObzorLocale } from "./localization.js?v=aaaf19a80109e0fe";
-import { groupOtherEntitiesByDomain, groupUnassignedEntities, } from "./device-sections.js?v=aaaf19a80109e0fe";
+import { getObzorLocale } from "./localization.js?v=299922d67b84e272";
+import { groupOtherEntitiesByDomain, groupUnassignedEntities, } from "./device-sections.js?v=299922d67b84e272";
 class ObzorPlusUnassignedSectionCard extends HTMLElement {
     _config;
     _hass;

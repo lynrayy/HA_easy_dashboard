@@ -1,6 +1,6 @@
-import { lightAccentColor, outletDetailsText, outletReadingsText, } from "./favorite-controls-data.js?v=aaaf19a80109e0fe";
-import { getObzorLocale } from "./localization.js?v=aaaf19a80109e0fe";
-import "./favorite-controls.js?v=aaaf19a80109e0fe";
+import { lightAccentColor, outletDetailsText, outletReadingsText, } from "./favorite-controls-data.js?v=299922d67b84e272";
+import { getObzorLocale } from "./localization.js?v=299922d67b84e272";
+import "./favorite-controls.js?v=299922d67b84e272";
 function entityName(state) {
     return String(state.attributes.friendly_name ?? state.entity_id);
 }

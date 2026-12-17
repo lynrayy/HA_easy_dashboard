@@ -140,9 +140,9 @@ export function groupEntitiesByArea(hass, areaId, automationAreas, hiddenTypes =
             continue;
         if (domain === "automation") {
             const referencedAreas = automationAreas?.[entityId];
-            const belongsToArea = referencedAreas
+            const belongsToArea = referencedAreas?.length
                 ? referencedAreas.includes(areaId)
-                : resolveAutomationAreaId(hass, entityId) === areaId;
+                : resolveAutomationAreaId(hass, entityId, automationAreas) === areaId;
             if (belongsToArea) {
                 result.automations.push(entityId);
             }

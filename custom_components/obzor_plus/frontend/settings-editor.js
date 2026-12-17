@@ -1,5 +1,5 @@
-import { getObzorLocale } from "./localization.js?v=aaaf19a80109e0fe";
-import { normalizeAreaSettings, } from "./settings.js?v=aaaf19a80109e0fe";
+import { getObzorLocale } from "./localization.js?v=299922d67b84e272";
+import { normalizeAreaSettings, } from "./settings.js?v=299922d67b84e272";
 class ObzorPlusDashboardEditor extends HTMLElement {
     _config = {};
     _hass;

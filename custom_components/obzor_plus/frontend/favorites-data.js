@@ -1,4 +1,4 @@
-import { getVisibleEntityEntry, isHiddenEntityType, isRealEntity, resolveAreaId, } from "./device-sections.js?v=aaaf19a80109e0fe";
+import { getVisibleEntityEntry, isHiddenEntityType, isRealEntity, resolveAreaId, } from "./device-sections.js?v=299922d67b84e272";
 export function favoriteEntityIds(hass, areaId, deviceIds, entityIds = [], hiddenTypes = []) {
     const favorites = new Set(deviceIds);
     const favoriteEntities = new Set(entityIds);

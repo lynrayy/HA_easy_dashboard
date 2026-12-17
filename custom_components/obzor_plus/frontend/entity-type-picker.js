@@ -1,5 +1,5 @@
-import { getEntityTypeName, getAvailableEntityTypes, } from "./entity-type-picker-data.js?v=aaaf19a80109e0fe";
-import { getObzorLocale } from "./localization.js?v=aaaf19a80109e0fe";
+import { getEntityTypeName, getAvailableEntityTypes, } from "./entity-type-picker-data.js?v=299922d67b84e272";
+import { getObzorLocale } from "./localization.js?v=299922d67b84e272";
 const DOMAIN_ICONS = {
     automation: "mdi:robot",
     binary_sensor: "mdi:checkbox-marked-circle",

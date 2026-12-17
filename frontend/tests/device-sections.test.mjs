@@ -349,6 +349,36 @@ test("uses automation target area map before entity area fallback", () => {
   );
 });
 
+test("falls back to the automation's assigned area when its target area list is empty", () => {
+  const hass = hassWithEntities({
+    states: {
+      "automation.bedroom": {
+        entity_id: "automation.bedroom",
+        state: "on",
+        attributes: {},
+      },
+    },
+    entities: {
+      "automation.bedroom": {
+        entity_id: "automation.bedroom",
+        area_id: "bedroom",
+      },
+    },
+  });
+  const automationAreas = { "automation.bedroom": [] };
+
+  assert.ok(
+    groupEntitiesByArea(hass, "bedroom", automationAreas).automations.includes(
+      "automation.bedroom"
+    )
+  );
+  assert.ok(
+    !groupUnassignedEntities(hass, [], automationAreas).automations.includes(
+      "automation.bedroom"
+    )
+  );
+});
+
 test("creates native heading and tile card configs", () => {
   assert.deepEqual(
     createHeadingCard("Living"),
