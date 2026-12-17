@@ -17,7 +17,7 @@ test("custom integration manifest is valid for setup", async () => {
 
   assert.equal(manifest.domain, "obzor_plus");
   assert.equal(manifest.config_flow, true);
-  assert.equal(manifest.version, "0.1.1");
+  assert.equal(manifest.version, "0.1.2");
   assert.ok(manifest.documentation);
   assert.ok(manifest.issue_tracker);
   assert.deepEqual(manifest.codeowners, ["@lynrayy"]);

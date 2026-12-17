@@ -33,6 +33,8 @@ export interface ObzorLocale {
   lightCardEntity: string;
   outletCardEntity: string;
   selectEntity: string;
+  turnEntityOn: string;
+  turnEntityOff: string;
   turnOutletOn: string;
   turnOutletOff: string;
   settings: string;
@@ -91,6 +93,8 @@ const translations: Record<string, ObzorLocale> = {
     lightCardEntity: "Свет",
     outletCardEntity: "Розетка",
     selectEntity: "Выберите устройство",
+    turnEntityOn: "Включить",
+    turnEntityOff: "Выключить",
     turnOutletOn: "Включить розетку",
     turnOutletOff: "Выключить розетку",
     settings: "Настройки",
@@ -147,6 +151,8 @@ const translations: Record<string, ObzorLocale> = {
     lightCardEntity: "Light",
     outletCardEntity: "Outlet",
     selectEntity: "Select an entity",
+    turnEntityOn: "Turn on",
+    turnEntityOff: "Turn off",
     turnOutletOn: "Turn outlet on",
     turnOutletOff: "Turn outlet off",
     settings: "Settings",

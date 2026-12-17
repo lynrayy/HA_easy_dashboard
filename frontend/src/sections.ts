@@ -5,6 +5,7 @@ export interface ObzorTileCard {
   features?: Array<{ type: string; [key: string]: unknown }>;
   features_position?: "bottom" | "inline";
   hide_state?: boolean;
+  icon_tap_action?: { action: "toggle" };
   grid_options?: {
     columns: number | "full";
     rows: number | "auto";
@@ -52,6 +53,9 @@ export function createFavoriteCardConfig(
       entity: entityId,
       grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
     };
+    if (entityId.startsWith("light.") || entityId.startsWith("switch.")) {
+      card.icon_tap_action = { action: "toggle" };
+    }
     return card;
   }
   if (entityId.startsWith("light.")) {

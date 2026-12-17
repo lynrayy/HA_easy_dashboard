@@ -1,4 +1,4 @@
-import { getObzorLocale } from "./localization.js?v=2c1361bdbb3bf518";
+import { getObzorLocale } from "./localization.js?v=aaaf19a80109e0fe";
 const COLOR_TEMP_WARM_RGB = [255, 154, 60];
 const COLOR_TEMP_NEUTRAL_RGB = [255, 240, 220];
 const COLOR_TEMP_COLD_RGB = [97, 181, 240];

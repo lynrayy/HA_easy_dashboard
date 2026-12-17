@@ -95,14 +95,17 @@ export function isRealEntity(
 export function getVisibleEntityEntry(
   hass: ObzorGroupingHass,
   entityId: string,
-  includeHidden = false
+  includeHidden = false,
+  includeDiagnostic = false
 ): ObzorEntityRegistryEntry | undefined {
   const entry = hass.entities?.[entityId];
+  const isDiagnostic =
+    includeDiagnostic && entry?.entity_category === "diagnostic";
   if (
     !entry ||
     (entry.hidden && !includeHidden) ||
     entry.disabled_by ||
-    entry.entity_category
+    (entry.entity_category && !isDiagnostic)
   ) {
     return undefined;
   }
@@ -113,12 +116,47 @@ export function getVisibleEntityEntry(
   return entry;
 }
 
+function isBatteryEntity(
+  hass: ObzorGroupingHass,
+  entityId: string
+): boolean {
+  const domain = entityId.split(".", 1)[0];
+  return (
+    (domain === "sensor" || domain === "binary_sensor") &&
+    hass.states[entityId]?.attributes.device_class === "battery"
+  );
+}
+
+function getDiagnosticEntityEntry(
+  hass: ObzorGroupingHass,
+  entityId: string,
+  includeHidden = false
+): ObzorEntityRegistryEntry | undefined {
+  const entry = getVisibleEntityEntry(hass, entityId, includeHidden, true);
+  if (!entry || entry.entity_category !== "diagnostic") return undefined;
+  return entry;
+}
+
+function getDiagnosticBatteryEntry(
+  hass: ObzorGroupingHass,
+  entityId: string,
+  includeHidden = false
+): ObzorEntityRegistryEntry | undefined {
+  if (!isBatteryEntity(hass, entityId)) return undefined;
+  const entry = getDiagnosticEntityEntry(hass, entityId, includeHidden);
+  if (!entry) return undefined;
+  if (!entry.device_id && entry.platform !== "template") return undefined;
+  return entry;
+}
+
 export function resolveAreaId(
   hass: ObzorGroupingHass,
   entityId: string,
   includeHidden = false
 ): string | undefined {
-  const entry = getVisibleEntityEntry(hass, entityId, includeHidden);
+  const entry =
+    getVisibleEntityEntry(hass, entityId, includeHidden) ??
+    getDiagnosticEntityEntry(hass, entityId, includeHidden);
   if (!entry) return undefined;
   if (entry.area_id) return entry.area_id;
   if (!entry.device_id) return undefined;
@@ -161,7 +199,8 @@ export function isMobileEntity(
   hass: ObzorGroupingHass,
   entityId: string
 ): boolean {
-  const entry = isRealEntity(hass, entityId);
+  const entry =
+    isRealEntity(hass, entityId) ?? getDiagnosticBatteryEntry(hass, entityId);
   if (!entry) return false;
   const device = entry.device_id
     ? hass.devices?.[entry.device_id]
@@ -209,7 +248,7 @@ export function groupEntitiesByArea(
         result.lighting.push(entityId);
       } else if (isReal && domain === "switch") {
         result.sockets.push(entityId);
-      } else if (isReal && isMobileEntity(hass, entityId)) {
+      } else if (isMobileEntity(hass, entityId)) {
         result.mobile.push(entityId);
       } else {
         result.other.push(entityId);

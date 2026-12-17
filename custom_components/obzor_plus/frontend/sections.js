@@ -12,6 +12,9 @@ export function createFavoriteCardConfig(entityId, minimize = false) {
             entity: entityId,
             grid_options: { columns: 6, rows: 1, min_columns: 6, min_rows: 1 },
         };
+        if (entityId.startsWith("light.") || entityId.startsWith("switch.")) {
+            card.icon_tap_action = { action: "toggle" };
+        }
         return card;
     }
     if (entityId.startsWith("light.")) {

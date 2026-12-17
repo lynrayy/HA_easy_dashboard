@@ -1,4 +1,8 @@
-import { lightAccentColor, outletDetailsText } from "./favorite-controls-data.js";
+import {
+  lightAccentColor,
+  outletDetailsText,
+  outletReadingsText,
+} from "./favorite-controls-data.js";
 import type { ObzorGroupingHass } from "./device-sections.js";
 import { getObzorLocale } from "./localization.js";
 import "./favorite-controls.js";
@@ -54,6 +58,19 @@ function stateText(state: FavoriteEntityState, hass: FavoriteCardHass): string {
   if (state.state === "unavailable") return locale.unavailable;
   if (state.state === "unknown") return locale.unknown;
   return state.state;
+}
+
+function lightDetailsText(
+  state: FavoriteEntityState,
+  hass: FavoriteCardHass,
+  entityId: string
+): string {
+  return [
+    stateText(state, hass),
+    outletReadingsText(hass, entityId),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function fireMoreInfo(element: HTMLElement, entityId: string): void {
@@ -112,17 +129,33 @@ abstract class ObzorPlusEntityCard extends HTMLElement implements FavoriteCardEl
         :host{display:block;min-width:0;color:var(--primary-text-color)}
         ha-card{height:100%;box-sizing:border-box;padding:12px;background:var(--card-background-color);border-radius:var(--ha-card-border-radius,12px);box-shadow:var(--ha-card-box-shadow,0 2px 4px #0002)}
         .header{display:flex;align-items:center;gap:12px;min-width:0}
-        .icon-bubble{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--secondary-background-color);color:var(--state-icon-color, var(--secondary-text-color))}
+        .icon-bubble{appearance:none;display:grid;place-items:center;flex:none;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--secondary-background-color);color:var(--state-icon-color, var(--secondary-text-color));cursor:pointer}
         .icon-bubble:has(ha-state-icon){background:color-mix(in srgb,var(--obzor-icon-accent,var(--secondary-background-color)) 16%,var(--card-background-color));color:var(--obzor-icon-accent,var(--state-icon-color,var(--secondary-text-color)))}
         .icon-bubble ha-state-icon{--mdc-icon-size:22px}
+        .icon-bubble:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+        .icon-bubble:disabled{cursor:default}
         .info{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;line-height:20px}
         .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ha-font-size-m,16px);font-weight:var(--ha-font-weight-medium,500)}
         .subtitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--secondary-text-color);font-size:var(--ha-font-size-s,14px)}
         .more-info{display:contents;color:inherit;text-align:left;font:inherit;cursor:pointer}
         .more-info:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px;border-radius:8px}
       </style>
-      <ha-card><div class="header"><div class="icon-bubble"></div><button class="more-info" type="button"><span class="info"><span class="name"></span><span class="subtitle"></span></span></button></div></ha-card>`;
-    root.querySelector(".icon-bubble")?.replaceChildren(iconElement);
+      <ha-card><div class="header"><button class="icon-bubble" type="button"></button><button class="more-info" type="button"><span class="info"><span class="name"></span><span class="subtitle"></span></span></button></div></ha-card>`;
+    const iconButton = root.querySelector<HTMLButtonElement>(".icon-bubble");
+    iconButton?.replaceChildren(iconElement);
+    iconButton?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const entityId = this.entityId;
+      const hass = this._hass;
+      if (!hass || !entityId) return;
+      const domain = entityId.split(".", 1)[0];
+      if (domain !== "light" && domain !== "switch") return;
+      void hass
+        .callService(domain, "toggle", { entity_id: entityId })
+        .catch((error) =>
+          console.error("Unable to toggle favorite entity", error)
+        );
+    });
     const nameElement = root.querySelector<HTMLElement>(".name");
     const subtitleElement = root.querySelector<HTMLElement>(".subtitle");
     if (nameElement) nameElement.textContent = name;
@@ -130,6 +163,22 @@ abstract class ObzorPlusEntityCard extends HTMLElement implements FavoriteCardEl
     root.querySelector(".more-info")?.addEventListener("click", () => {
       if (this.entityId) fireMoreInfo(this, this.entityId);
     });
+  }
+
+  protected updateIconButton(
+    state: FavoriteEntityState,
+    hass: FavoriteCardHass
+  ): void {
+    const button =
+      this.shadowRoot?.querySelector<HTMLButtonElement>(".icon-bubble");
+    if (!button) return;
+    const locale = getObzorLocale(hass.language);
+    const action =
+      state.state === "on" ? locale.turnEntityOff : locale.turnEntityOn;
+    const label = `${action} ${entityName(state)}`;
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.disabled = ["unavailable", "unknown"].includes(state.state);
   }
 
   protected createStateIcon(state: FavoriteEntityState): HTMLElement {
@@ -164,7 +213,7 @@ class ObzorPlusLightCard extends ObzorPlusEntityCard {
       this.renderHeader(
         this.createStateIcon(state),
         entityName(state),
-        stateText(state, hass)
+        lightDetailsText(state, hass, entityId)
       );
       card = this.shadowRoot.querySelector("ha-card");
     } else {
@@ -175,8 +224,9 @@ class ObzorPlusLightCard extends ObzorPlusEntityCard {
       const name = this.shadowRoot.querySelector<HTMLElement>(".name");
       const subtitle = this.shadowRoot.querySelector<HTMLElement>(".subtitle");
       if (name) name.textContent = entityName(state);
-      if (subtitle) subtitle.textContent = stateText(state, hass);
+      if (subtitle) subtitle.textContent = lightDetailsText(state, hass, entityId);
     }
+    this.updateIconButton(state, hass);
     let controls = this.shadowRoot.querySelector(".light-controls") as (HTMLElement & {
       hass?: FavoriteCardHass;
       context?: { entity_id: string };
@@ -270,6 +320,7 @@ class ObzorPlusOutletCard extends ObzorPlusEntityCard {
       if (name) name.textContent = entityName(state);
       if (subtitle) subtitle.textContent = outletDetailsText(hass, entityId);
     }
+    this.updateIconButton(state, hass);
     const accent = state.state === "on" ? "var(--warning-color, #ffb900)" : "var(--secondary-text-color)";
     const accentStyle = `--obzor-icon-accent:${accent}`;
     this.shadowRoot.host.setAttribute("style", accentStyle);

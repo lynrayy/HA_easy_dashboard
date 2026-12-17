@@ -31,12 +31,13 @@ export function isRealEntity(hass, entityId, includeHidden = false) {
         return undefined;
     return entry;
 }
-export function getVisibleEntityEntry(hass, entityId, includeHidden = false) {
+export function getVisibleEntityEntry(hass, entityId, includeHidden = false, includeDiagnostic = false) {
     const entry = hass.entities?.[entityId];
+    const isDiagnostic = includeDiagnostic && entry?.entity_category === "diagnostic";
     if (!entry ||
         (entry.hidden && !includeHidden) ||
         entry.disabled_by ||
-        entry.entity_category) {
+        (entry.entity_category && !isDiagnostic)) {
         return undefined;
     }
     if (entry.device_id) {
@@ -46,8 +47,30 @@ export function getVisibleEntityEntry(hass, entityId, includeHidden = false) {
     }
     return entry;
 }
+function isBatteryEntity(hass, entityId) {
+    const domain = entityId.split(".", 1)[0];
+    return ((domain === "sensor" || domain === "binary_sensor") &&
+        hass.states[entityId]?.attributes.device_class === "battery");
+}
+function getDiagnosticEntityEntry(hass, entityId, includeHidden = false) {
+    const entry = getVisibleEntityEntry(hass, entityId, includeHidden, true);
+    if (!entry || entry.entity_category !== "diagnostic")
+        return undefined;
+    return entry;
+}
+function getDiagnosticBatteryEntry(hass, entityId, includeHidden = false) {
+    if (!isBatteryEntity(hass, entityId))
+        return undefined;
+    const entry = getDiagnosticEntityEntry(hass, entityId, includeHidden);
+    if (!entry)
+        return undefined;
+    if (!entry.device_id && entry.platform !== "template")
+        return undefined;
+    return entry;
+}
 export function resolveAreaId(hass, entityId, includeHidden = false) {
-    const entry = getVisibleEntityEntry(hass, entityId, includeHidden);
+    const entry = getVisibleEntityEntry(hass, entityId, includeHidden) ??
+        getDiagnosticEntityEntry(hass, entityId, includeHidden);
     if (!entry)
         return undefined;
     if (entry.area_id)
@@ -85,7 +108,7 @@ function isExcludedMobileDevice(device) {
     return EXCLUDED_DEVICE_NAME_PARTS.some((part) => text.includes(part));
 }
 export function isMobileEntity(hass, entityId) {
-    const entry = isRealEntity(hass, entityId);
+    const entry = isRealEntity(hass, entityId) ?? getDiagnosticBatteryEntry(hass, entityId);
     if (!entry)
         return false;
     const device = entry.device_id
@@ -132,7 +155,7 @@ export function groupEntitiesByArea(hass, areaId, automationAreas, hiddenTypes =
             else if (isReal && domain === "switch") {
                 result.sockets.push(entityId);
             }
-            else if (isReal && isMobileEntity(hass, entityId)) {
+            else if (isMobileEntity(hass, entityId)) {
                 result.mobile.push(entityId);
             }
             else {

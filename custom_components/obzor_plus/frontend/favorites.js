@@ -1,10 +1,10 @@
-import { favoriteEntityIds } from "./favorites-data.js?v=2c1361bdbb3bf518";
-import { groupEntitiesByArea, } from "./device-sections.js?v=2c1361bdbb3bf518";
-import { getObzorLocale } from "./localization.js?v=2c1361bdbb3bf518";
-import { createFavoriteCardConfig } from "./sections.js?v=2c1361bdbb3bf518";
-import "./favorite-cards.js?v=2c1361bdbb3bf518";
-import "./favorite-controls.js?v=2c1361bdbb3bf518";
-import { normalizeAreaSettings, saveAreaSettings, } from "./settings.js?v=2c1361bdbb3bf518";
+import { favoriteEntityIds } from "./favorites-data.js?v=aaaf19a80109e0fe";
+import { groupEntitiesByArea, } from "./device-sections.js?v=aaaf19a80109e0fe";
+import { getObzorLocale } from "./localization.js?v=aaaf19a80109e0fe";
+import { createFavoriteCardConfig } from "./sections.js?v=aaaf19a80109e0fe";
+import "./favorite-cards.js?v=aaaf19a80109e0fe";
+import "./favorite-controls.js?v=aaaf19a80109e0fe";
+import { normalizeAreaSettings, saveAreaSettings, } from "./settings.js?v=aaaf19a80109e0fe";
 const GRID_OPTIONS = { columns: 6, rows: 1, min_columns: 6, min_rows: 1 };
 class ObzorPlusMainSection extends HTMLElement {
     _config;

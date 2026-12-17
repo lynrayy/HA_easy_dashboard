@@ -1,10 +1,10 @@
-import { getVisibleEntityEntry, isHiddenEntityType, isRealEntity, resolveAreaId, } from "./device-sections.js?v=2c1361bdbb3bf518";
+import { getVisibleEntityEntry, isHiddenEntityType, isRealEntity, resolveAreaId, } from "./device-sections.js?v=aaaf19a80109e0fe";
 export function favoriteEntityIds(hass, areaId, deviceIds, entityIds = [], hiddenTypes = []) {
     const favorites = new Set(deviceIds);
     const favoriteEntities = new Set(entityIds);
     return Object.keys(hass.states).filter((entityId) => {
         const entry = favoriteEntities.has(entityId)
-            ? getVisibleEntityEntry(hass, entityId, true)
+            ? getVisibleEntityEntry(hass, entityId, true, true)
             : isRealEntity(hass, entityId, true);
         return (!!entry &&
             !isHiddenEntityType(entityId, hass.states[entityId], hiddenTypes) &&

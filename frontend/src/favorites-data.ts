@@ -17,7 +17,7 @@ export function favoriteEntityIds(
   const favoriteEntities = new Set(entityIds);
   return Object.keys(hass.states).filter((entityId) => {
     const entry = favoriteEntities.has(entityId)
-      ? getVisibleEntityEntry(hass, entityId, true)
+      ? getVisibleEntityEntry(hass, entityId, true, true)
       : isRealEntity(hass, entityId, true);
     return (
       !!entry &&

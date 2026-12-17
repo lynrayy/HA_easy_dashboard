@@ -13,6 +13,7 @@ import {
   lightAccentColor,
   nextLightControlMode,
   outletDetailsText,
+  outletReadingsText,
   rememberLightHue,
 } from "../dist-tests/favorite-controls-data.js";
 import { serializeLightServiceCall } from "../dist-tests/light-service-queue.js";
@@ -21,6 +22,7 @@ const hass = {
   states: {
     "light.one": { entity_id: "light.one", state: "on", attributes: {} },
     "sensor.one_battery": { entity_id: "sensor.one_battery", state: "80", attributes: {} },
+    "sensor.one_diagnostic": { entity_id: "sensor.one_diagnostic", state: "12", attributes: {} },
     "switch.other": { entity_id: "switch.other", state: "off", attributes: {} },
     "light.hidden": { entity_id: "light.hidden", state: "on", attributes: {} },
     "light.standalone": { entity_id: "light.standalone", state: "on", attributes: {} },
@@ -28,6 +30,11 @@ const hass = {
   entities: {
     "light.one": { entity_id: "light.one", device_id: "device-a", area_id: "living" },
     "sensor.one_battery": { entity_id: "sensor.one_battery", device_id: "device-a" },
+    "sensor.one_diagnostic": {
+      entity_id: "sensor.one_diagnostic",
+      device_id: "device-a",
+      entity_category: "diagnostic",
+    },
     "switch.other": { entity_id: "switch.other", device_id: "device-b", area_id: "living" },
     "light.hidden": { entity_id: "light.hidden", device_id: "device-a", area_id: "living", hidden: true },
     "light.standalone": { entity_id: "light.standalone", platform: "template", area_id: "living" },
@@ -50,6 +57,13 @@ test("lists only the explicitly favorited entity from a multi-entity device", ()
   assert.deepEqual(
     favoriteEntityIds(hass, "living", [], ["light.one"]),
     ["light.one"]
+  );
+});
+
+test("allows a diagnostic entity to be explicitly added to Main", () => {
+  assert.deepEqual(
+    favoriteEntityIds(hass, "living", [], ["sensor.one_diagnostic"]),
+    ["sensor.one_diagnostic"]
   );
 });
 
@@ -373,6 +387,19 @@ test("renders outlet readings above a full-width power control", async () => {
   assert.doesNotMatch(source, /transform:translateY/);
 });
 
+test("custom favorite card icons toggle lights and switches", async () => {
+  const source = await readFile(
+    new URL("../src/favorite-cards.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /<button class="icon-bubble" type="button"><\/button>/);
+  assert.match(source, /callService\(domain, "toggle", \{ entity_id: entityId \}\)/);
+  assert.match(source, /button\.disabled = \["unavailable", "unknown"\]/);
+  assert.match(source, /root\.querySelector\("\.more-info"\)\?\.addEventListener/);
+  assert.match(source, /outletReadingsText\(hass, entityId\)/);
+  assert.match(source, /lightDetailsText\(state, hass, entityId\)/);
+});
+
 test("registers the light and outlet cards in the picker with an entity editor", async () => {
   const source = await readFile(
     new URL("../src/favorite-cards.ts", import.meta.url),
@@ -410,6 +437,38 @@ test("formats outlet state with available voltage and power sensors", () => {
   };
 
   assert.equal(outletDetailsText(outletHass, "switch.outlet"), "On · 220v · 15w");
+});
+
+test("shows outlet voltage and power on light entities from the same device", () => {
+  const hassWithLightOutlet = {
+    language: "en",
+    states: {
+      "light.outlet": { entity_id: "light.outlet", state: "on", attributes: {} },
+      "sensor.outlet_voltage": {
+        entity_id: "sensor.outlet_voltage",
+        state: "220",
+        attributes: { device_class: "voltage", unit_of_measurement: "V" },
+      },
+      "sensor.outlet_power": {
+        entity_id: "sensor.outlet_power",
+        state: "0.015",
+        attributes: { device_class: "power", unit_of_measurement: "kW" },
+      },
+    },
+    entities: {
+      "light.outlet": { entity_id: "light.outlet", device_id: "plug" },
+      "sensor.outlet_voltage": {
+        entity_id: "sensor.outlet_voltage",
+        device_id: "plug",
+      },
+      "sensor.outlet_power": {
+        entity_id: "sensor.outlet_power",
+        device_id: "plug",
+      },
+    },
+  };
+
+  assert.equal(outletReadingsText(hassWithLightOutlet, "light.outlet"), "220v · 15w");
 });
 
 test("omits unavailable outlet readings and retains the switch state", () => {

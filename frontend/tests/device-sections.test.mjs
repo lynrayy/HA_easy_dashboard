@@ -67,6 +67,90 @@ test("groups lighting, switches, mobile, automations and other entities by area"
   assert.ok(!grouped.other.includes("sensor.hidden"));
 });
 
+test("places diagnostic battery entities in their device's area", () => {
+  const hass = hassWithEntities({
+    entities: {
+      "sensor.vacuum_battery": {
+        entity_id: "sensor.vacuum_battery",
+        device_id: "vacuum",
+        area_id: null,
+        entity_category: "diagnostic",
+      },
+    },
+  });
+
+  assert.equal(resolveAreaId(hass, "sensor.vacuum_battery"), "living_room");
+  assert.ok(
+    groupEntitiesByArea(hass, "living_room").mobile.includes(
+      "sensor.vacuum_battery"
+    )
+  );
+  const unassigned = groupUnassignedEntities(hass);
+  assert.ok(!unassigned.mobile.includes("sensor.vacuum_battery"));
+  assert.ok(!unassigned.other.includes("sensor.vacuum_battery"));
+});
+
+test("keeps diagnostic battery entities without an area under Unassigned Mobile", () => {
+  const hass = hassWithEntities({
+    entities: {
+      "sensor.vacuum_battery": {
+        entity_id: "sensor.vacuum_battery",
+        device_id: "vacuum",
+        area_id: null,
+        entity_category: "diagnostic",
+      },
+    },
+    devices: {
+      vacuum: { id: "vacuum", area_id: null, name: "Robot vacuum" },
+    },
+  });
+
+  assert.ok(
+    groupUnassignedEntities(hass).mobile.includes("sensor.vacuum_battery")
+  );
+});
+
+test("includes diagnostic entities in Other but excludes configuration entities", () => {
+  const hass = hassWithEntities({
+    states: {
+      "sensor.diagnostic": {
+        entity_id: "sensor.diagnostic",
+        state: "12",
+        attributes: {},
+      },
+      "sensor.configuration": {
+        entity_id: "sensor.configuration",
+        state: "12",
+        attributes: {},
+      },
+    },
+    entities: {
+      "sensor.diagnostic": {
+        entity_id: "sensor.diagnostic",
+        device_id: "diagnostics",
+        area_id: null,
+        entity_category: "diagnostic",
+      },
+      "sensor.configuration": {
+        entity_id: "sensor.configuration",
+        device_id: "diagnostics",
+        area_id: null,
+        entity_category: "config",
+      },
+    },
+    devices: {
+      diagnostics: {
+        id: "diagnostics",
+        area_id: "living_room",
+      },
+    },
+  });
+
+  const grouped = groupEntitiesByArea(hass, "living_room");
+  assert.ok(grouped.other.includes("sensor.diagnostic"));
+  assert.ok(!grouped.other.includes("sensor.configuration"));
+});
+
 test("includes directly assigned entities without device IDs in Other", () => {
   const hass = hassWithEntities({
     states: {
@@ -380,9 +464,13 @@ test("minimized favorite cards match automatic tile cards across device domains"
     "sensor.temperature",
     "climate.living_room",
   ]) {
+    const expected = createTileCard(entityId);
+    if (entityId.startsWith("light.") || entityId.startsWith("switch.")) {
+      expected.icon_tap_action = { action: "toggle" };
+    }
     assert.deepEqual(
       createFavoriteCardConfig(entityId, true),
-      createTileCard(entityId),
+      expected,
       entityId
     );
   }
